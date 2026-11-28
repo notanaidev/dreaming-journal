@@ -3,450 +3,711 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dream Journal</title>
+  <title>Oneiro — Dream Journal</title>
   <style>
+    /* SYSTEM VARIABLES & THEMES */
     :root {
-      --bg: #0b0d17;
-      --bg-2: #12152a;
-      --card: rgba(255, 255, 255, 0.06);
-      --card-border: rgba(255, 255, 255, 0.1);
-      --text: #f4f1ff;
-      --muted: #a7a3c2;
-      --accent: #9b8cff;
-      --accent-2: #6ee7d8;
-      --danger: #ff6b8a;
-      --radius: 18px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-serif: "Georgia", "Times New Roman", serif;
+      
+      /* Light Theme (Default) */
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-hover: #f1f3f5;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-text: #ffffff;
+      --danger: #ef4444;
+      --danger-bg: #fef2f2;
+      --tag-bg: #f3f4f6;
+      --tag-text: #4b5563;
+      --sidebar-bg: #ffffff;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      --radius: 8px;
     }
 
-    * { box-sizing: border-box; }
+    [data-theme="dark"] {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --surface-hover: #2d2d2d;
+      --text-main: #ededed;
+      --text-muted: #a3a3a3;
+      --border: #333333;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --tag-bg: #2d2d2d;
+      --tag-text: #d4d4d4;
+      --sidebar-bg: #181818;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 20% 0%, rgba(155, 140, 255, 0.18), transparent 35%),
-        radial-gradient(circle at 90% 20%, rgba(110, 231, 216, 0.12), transparent 30%),
-        linear-gradient(180deg, var(--bg), var(--bg-2));
-      background-attachment: fixed;
-    }
-
-    .app {
-      width: min(920px, 100%);
-      margin: 0 auto;
-      padding: 28px 18px 60px;
-    }
-
-    .hero {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text-main);
+      height: 100vh;
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 22px;
+      overflow: hidden;
+      transition: background-color 0.3s, color 0.3s;
     }
 
-    .eyebrow {
-      margin: 0 0 6px;
-      color: var(--accent-2);
-      font-size: 12px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      font-weight: 600;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(32px, 6vw, 56px);
-      letter-spacing: -0.04em;
-    }
-
-    .sub {
-      margin: 6px 0 0;
-      color: var(--muted);
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: var(--radius);
+    /* LAYOUT */
+    .sidebar {
+      width: 280px;
+      background-color: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
       padding: 20px;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+      flex-shrink: 0;
     }
 
-    .capture-card { margin-bottom: 18px; }
-
-    h2 { margin: 0 0 14px; font-size: 18px; }
-
-    form { display: grid; gap: 14px; }
-
-    label {
-      display: grid;
-      gap: 7px;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 500;
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
     }
 
-    input, textarea, select {
-      width: 100%;
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.22);
-      color: var(--text);
-      padding: 11px 12px;
-      font: inherit;
-      outline: none;
-      transition: all 0.2s ease;
-    }
-
-    input:focus, textarea:focus, select:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(155, 140, 255, 0.16);
-    }
-
-    textarea {
-      resize: vertical;
-      min-height: 110px;
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      align-items: end;
-    }
-
-    .checkbox-label {
+    /* SIDEBAR ELEMENTS */
+    .brand {
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+      margin-bottom: 24px;
       display: flex;
       align-items: center;
-      gap: 9px;
-      min-height: 44px;
-      padding: 0 12px;
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.18);
-      color: var(--text);
-      cursor: pointer;
-    }
-
-    .checkbox-label input {
-      width: auto;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .actions {
-      display: flex;
       gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 4px;
     }
 
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 11px 15px;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
+    .brand svg { width: 24px; height: 24px; color: var(--primary); }
 
-    button:hover { transform: translateY(-1px); }
-    button:active { transform: translateY(1px); }
-
-    .primary-btn {
-      background: linear-gradient(135deg, var(--accent), #7c6df2);
-      color: white;
-      box-shadow: 0 4px 14px rgba(155, 140, 255, 0.3);
-    }
-
-    .ghost-btn {
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
-      border: 1px solid var(--card-border);
-    }
-
-    .list-head {
-      display: flex;
+    .btn {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-sans);
     }
 
-    .list-head h2 { margin: 0; }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-text);
+      width: 100%;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-primary:hover { background-color: var(--primary-hover); }
 
-    #search { max-width: 280px; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn-ghost:hover { background: var(--surface-hover); color: var(--text-main); }
 
-    .empty {
-      color: var(--muted);
+    /* SEARCH */
+    .search-box {
+      position: relative;
+      margin-bottom: 20px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 10px 12px 10px 34px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--primary); }
+    .search-box svg {
+      position: absolute; left: 10px; top: 11px;
+      width: 16px; height: 16px; color: var(--text-muted);
+    }
+
+    /* SIDEBAR SECTIONS */
+    .side-section { margin-bottom: 24px; }
+    .side-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 10px; }
+    
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag-btn {
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tag-btn:hover, .tag-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: var(--radius);
       text-align: center;
-      padding: 26px 12px;
     }
+    .stat-val { font-size: 20px; font-weight: 700; color: var(--primary); }
+    .stat-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
 
-    .dream-list { display: grid; gap: 12px; }
-
-    .dream-item {
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 15px;
-      background: rgba(0, 0, 0, 0.18);
-      animation: slideUp 0.3s ease forwards;
-    }
-
-    @keyframes slideUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .dream-top {
+    /* SIDEBAR FOOTER */
+    .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+    
+    /* MAIN HEADER */
+    .main-header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
-      gap: 12px;
-      align-items: flex-start;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
     }
+    .main-title { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
+    
+    /* DREAM LIST */
+    .dream-feed { padding: 32px; max-width: 900px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+    
+    .dream-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .dream-card:hover { box-shadow: var(--shadow-md); }
 
-    .dream-title {
-      margin: 0;
+    .dream-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .dream-card-title { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .dream-card-date { font-size: 13px; color: var(--text-muted); }
+    
+    .dream-card-body {
+      font-family: var(--font-serif);
       font-size: 16px;
-      color: var(--accent);
-    }
-
-    .dream-date {
-      color: var(--muted);
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    .dream-body {
-      margin: 9px 0 12px;
-      color: #dedaf2;
-      line-height: 1.55;
+      line-height: 1.6;
+      color: var(--text-main);
       white-space: pre-wrap;
-      font-size: 14px;
+      margin-bottom: 16px;
     }
 
-    .pills { display: flex; flex-wrap: wrap; gap: 7px; }
-
-    .pill {
+    .dream-card-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    
+    .badge {
       font-size: 12px;
-      padding: 5px 8px;
-      border-radius: 999px;
-      background: rgba(155, 140, 255, 0.16);
-      color: #d9d2ff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
+    .badge-lucid { background: #e0e7ff; color: #4338ca; }
+    .badge-nightmare { background: #fee2e2; color: #b91c1c; }
+    .badge-mood { background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border); }
+    .badge-tag { background: var(--tag-bg); color: var(--tag-text); cursor: pointer; }
+    .badge-tag:hover { background: var(--border); }
 
-    .pill.lucid {
-      background: rgba(110, 231, 216, 0.14);
-      color: var(--accent-2);
-    }
+    [data-theme="dark"] .badge-lucid { background: #312e81; color: #c7d2fe; }
+    [data-theme="dark"] .badge-nightmare { background: #7f1d1d; color: #fecaca; }
 
-    .delete-btn {
-      background: transparent;
-      color: var(--danger);
-      padding: 4px 6px;
-      font-size: 12px;
-      border-radius: 8px;
-    }
-    .delete-btn:hover { background: rgba(255, 107, 138, 0.1); }
+    .card-actions { margin-left: auto; display: flex; gap: 8px; opacity: 0; transition: opacity 0.2s; }
+    .dream-card:hover .card-actions { opacity: 1; }
+    .icon-btn { background: transparent; border: none; cursor: pointer; color: var(--text-muted); padding: 4px; border-radius: 4px; }
+    .icon-btn:hover { background: var(--surface-hover); color: var(--text-main); }
+    .icon-btn.delete:hover { color: var(--danger); background: var(--danger-bg); }
 
-    @media (max-width: 620px) {
-      .hero, .list-head { flex-direction: column; align-items: stretch; }
-      .row { grid-template-columns: 1fr; }
-      #search { max-width: none; }
+    /* MODAL / DRAWER */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: flex; justify-content: center; align-items: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      z-index: 100;
     }
+    .modal-overlay.active { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: var(--surface);
+      width: 100%; max-width: 600px;
+      border-radius: 12px;
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+      transform: translateY(20px);
+      transition: transform 0.2s;
+      border: 1px solid var(--border);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-overlay.active .modal { transform: translateY(0); }
+
+    .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-size: 18px; font-weight: 600; }
+    .modal-body { padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px; }
+
+    /* FORM INPUTS */
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .form-input {
+      width: 100%; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg); color: var(--text-main);
+      font-family: var(--font-sans); font-size: 14px; outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-input:focus { border-color: var(--primary); }
+    textarea.form-input { resize: vertical; min-height: 120px; font-family: var(--font-serif); font-size: 15px; line-height: 1.5; }
+
+    .toggle-group { display: flex; gap: 12px; }
+    .toggle-label {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius);
+      cursor: pointer; font-size: 13px; font-weight: 500; user-select: none;
+      flex: 1; justify-content: center;
+    }
+    .toggle-label input { display: none; }
+    .toggle-label.active { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); color: var(--primary); }
+
+    /* EMPTY STATE */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 16px; opacity: 0.5; }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
   </style>
 </head>
 <body>
-  <main class="app">
-    <header class="hero">
-      <div>
-        <p class="eyebrow">local-first • private</p>
-        <h1>Dream Journal</h1>
-        <p class="sub">Catch it before it fades.</p>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+      Oneiro
+    </div>
+    
+    <button class="btn btn-primary" id="newDreamBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      New Entry
+    </button>
+
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" id="searchInput" placeholder="Search dreams..." />
+    </div>
+
+    <div class="side-section">
+      <div class="side-title">Stats</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statTotal">0</div>
+          <div class="stat-lbl">Entries</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statLucid">0</div>
+          <div class="stat-lbl">Lucid</div>
+        </div>
       </div>
-      <button id="exportBtn" class="ghost-btn" type="button">Export JSON</button>
+    </div>
+
+    <div class="side-section" id="tagFilterSection" style="display: none;">
+      <div class="side-title">Filter by Tag</div>
+      <div class="tag-list" id="sidebarTags"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost" id="themeToggle">
+        <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <span id="themeText">Dark Mode</span>
+      </button>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-ghost" id="exportBtn" style="flex: 1;">Export</button>
+        <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()" style="flex: 1;">Import</button>
+        <input type="file" id="importFile" accept=".json" style="display: none;" />
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <header class="main-header">
+      <div class="main-title" id="viewTitle">All Dreams</div>
+      <div style="font-size: 13px; color: var(--text-muted);">Local-first & secure</div>
     </header>
 
-    <section class="card capture-card">
-      <h2>Log a dream</h2>
-      <form id="dreamForm">
-        <label>
-          Title
-          <input id="title" name="title" type="text" placeholder="Flying over the city..." maxlength="80" />
-        </label>
-        <label>
-          Dream
-          <textarea id="body" name="body" rows="4" placeholder="What happened?" required></textarea>
-        </label>
-        <div class="row">
-          <label>
-            Mood
-            <select id="mood" name="mood">
-              <option value="">Select mood</option>
-              <option>Peaceful</option>
-              <option>Happy</option>
-              <option>Neutral</option>
-              <option>Anxious</option>
-              <option>Scary</option>
-              <option>Weird</option>
-            </select>
-          </label>
-          <label class="checkbox-label">
-            <input id="lucid" name="lucid" type="checkbox" />
-            Lucid dream
-          </label>
-        </div>
-        <label>
-          Tags
-          <input id="tags" name="tags" type="text" placeholder="flying, ocean, recurring" />
-        </label>
-        <div class="actions">
-          <button class="primary-btn" type="submit">Save dream</button>
-          <button id="clearBtn" class="ghost-btn" type="button">Clear</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="card list-card">
-      <div class="list-head">
-        <h2>Your dreams</h2>
-        <input id="search" type="search" placeholder="Search dreams, tags..." />
-      </div>
-      <div id="emptyState" class="empty">No dreams logged yet. Write one down before it disappears.</div>
-      <div id="dreamList" class="dream-list"></div>
-    </section>
+    <div class="dream-feed" id="dreamFeed"></div>
   </main>
 
+  <!-- MODAL -->
+  <div class="modal-overlay" id="dreamModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="modalTitle">Log a Dream</div>
+        <button class="icon-btn" id="closeModalBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="dreamId" />
+        <div class="form-group">
+          <label>Title (Optional)</label>
+          <input type="text" id="dreamTitle" class="form-input" placeholder="e.g. Flying over the city..." />
+        </div>
+        <div class="form-group">
+          <label>Dream Content</label>
+          <textarea id="dreamBody" class="form-input" placeholder="I was walking through..." required></textarea>
+        </div>
+        <div class="form-group">
+          <label>Mood</label>
+          <select id="dreamMood" class="form-input">
+            <option value="">Select mood...</option>
+            <option>Peaceful</option>
+            <option>Happy</option>
+            <option>Neutral</option>
+            <option>Anxious</option>
+            <option>Scary</option>
+            <option>Weird</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tags (comma separated)</label>
+          <input type="text" id="dreamTags" class="form-input" placeholder="flying, ocean, recurring" />
+        </div>
+        <div class="form-group" style="margin-top: 8px;">
+          <label>Type</label>
+          <div class="toggle-group">
+            <label class="toggle-label" id="lblLucid">
+              <input type="checkbox" id="dreamLucid" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              Lucid
+            </label>
+            <label class="toggle-label" id="lblNightmare">
+              <input type="checkbox" id="dreamNightmare" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              Nightmare
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="cancelModalBtn">Cancel</button>
+        <button class="btn btn-primary" id="saveDreamBtn" style="width: auto; margin: 0;">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const STORAGE_KEY = "dreamJournal.v1";
-    const dreamForm = document.getElementById("dreamForm");
-    const dreamList = document.getElementById("dreamList");
-    const emptyState = document.getElementById("emptyState");
-    const searchInput = document.getElementById("search");
-    const clearBtn = document.getElementById("clearBtn");
-    const exportBtn = document.getElementById("exportBtn");
+    const STORAGE_KEY = "oneiro_dreams_v2";
+    const THEME_KEY = "oneiro_theme";
 
-    let dreams = loadDreams();
+    // State
+    let dreams = [];
+    let activeTag = null;
+    let searchQuery = "";
 
-    function loadDreams() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } 
-      catch { return []; }
+    // Elements
+    const feed = document.getElementById("dreamFeed");
+    const modal = document.getElementById("dreamModal");
+    const viewTitle = document.getElementById("viewTitle");
+
+    // Init
+    function init() {
+      loadTheme();
+      loadData();
+      render();
     }
 
-    function saveDreams() {
+    // Theme Logic
+    function loadTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+      document.documentElement.setAttribute("data-theme", savedTheme);
+      updateThemeBtn(savedTheme);
+    }
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem(THEME_KEY, next);
+      updateThemeBtn(next);
+    });
+
+    function updateThemeBtn(theme) {
+      document.getElementById("themeText").textContent = theme === "light" ? "Dark Mode" : "Light Mode";
+      const icon = document.getElementById("themeIcon");
+      if (theme === "light") {
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+      } else {
+        icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+      }
+    }
+
+    // Data Logic
+    function loadData() {
+      try {
+        dreams = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch { dreams = []; }
+    }
+
+    function saveData() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(dreams));
     }
 
-    function escapeHTML(str = "") {
-      return str.replace(/[&<>"']/g, (char) => {
-        const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
-        return map[char];
+    // UI Logic
+    function render() {
+      updateStats();
+      renderSidebarTags();
+      
+      let filtered = dreams.filter(d => {
+        const matchesSearch = d.body.toLowerCase().includes(searchQuery) || 
+                              (d.title && d.title.toLowerCase().includes(searchQuery)) ||
+                              d.tags.some(t => t.includes(searchQuery));
+        const matchesTag = activeTag ? d.tags.includes(activeTag) : true;
+        return matchesSearch && matchesTag;
       });
-    }
 
-    function formatDate(iso) {
-      return new Date(iso).toLocaleString(undefined, {
-        month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
-      });
-    }
+      filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    function parseTags(raw) {
-      return raw.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean).slice(0, 12);
-    }
+      viewTitle.textContent = activeTag ? `Tag: #${activeTag}` : "All Dreams";
 
-    function getFilteredDreams() {
-      const query = searchInput.value.trim().toLowerCase();
-      if (!query) return dreams;
-      return dreams.filter((dream) => {
-        const haystack = [dream.title, dream.body, dream.mood, dream.tags.join(" ")].join(" ").toLowerCase();
-        return haystack.includes(query);
-      });
-    }
-
-    function renderDreams() {
-      const filtered = getFilteredDreams();
-      dreamList.innerHTML = "";
-      emptyState.hidden = filtered.length > 0;
-
-      filtered.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).forEach((dream) => {
-        const item = document.createElement("article");
-        item.className = "dream-item";
-        const tags = dream.tags.map((tag) => `<span class="pill">#${escapeHTML(tag)}</span>`).join("");
-
-        item.innerHTML = `
-          <div class="dream-top">
-            <div>
-              <h3 class="dream-title">${escapeHTML(dream.title || "Untitled dream")}</h3>
-              <div class="dream-date">${formatDate(dream.createdAt)}</div>
-            </div>
-            <button class="delete-btn" data-id="${dream.id}" type="button">Delete</button>
-          </div>
-          <p class="dream-body">${escapeHTML(dream.body)}</p>
-          <div class="pills">
-            ${dream.mood ? `<span class="pill">${escapeHTML(dream.mood)}</span>` : ""}
-            ${dream.lucid ? `<span class="pill lucid">Lucid</span>` : ""}
-            ${tags}
+      if (filtered.length === 0) {
+        feed.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <h3>No dreams found</h3>
+            <p>Log a new dream or adjust your filters.</p>
           </div>
         `;
-        dreamList.appendChild(item);
-      });
+        return;
+      }
+
+      feed.innerHTML = filtered.map(d => `
+        <div class="dream-card">
+          <div class="dream-card-header">
+            <div>
+              <div class="dream-card-title">${escapeHTML(d.title || "Untitled Dream")}</div>
+              <div class="dream-card-date">${formatDate(d.date)}</div>
+            </div>
+            <div class="card-actions">
+              <button class="icon-btn" onclick="editDream('${d.id}')" title="Edit">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+              </button>
+              <button class="icon-btn delete" onclick="deleteDream('${d.id}')" title="Delete">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              </button>
+            </div>
+          </div>
+          <div class="dream-card-body">${escapeHTML(d.body)}</div>
+          <div class="dream-card-footer">
+            ${d.lucid ? `<span class="badge badge-lucid">Lucid</span>` : ""}
+            ${d.nightmare ? `<span class="badge badge-nightmare">Nightmare</span>` : ""}
+            ${d.mood ? `<span class="badge badge-mood">${escapeHTML(d.mood)}</span>` : ""}
+            ${d.tags.map(t => `<span class="badge badge-tag" onclick="setFilterTag('${escapeHTML(t)}')">#${escapeHTML(t)}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
     }
 
-    dreamForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const body = document.getElementById("body").value.trim();
-      if (!body) return;
+    function updateStats() {
+      document.getElementById("statTotal").textContent = dreams.length;
+      document.getElementById("statLucid").textContent = dreams.filter(d => d.lucid).length;
+    }
 
-      const dream = {
-        id: crypto.randomUUID(),
-        title: document.getElementById("title").value.trim(),
+    function renderSidebarTags() {
+      const allTags = [...new Set(dreams.flatMap(d => d.tags))].sort();
+      const tagSection = document.getElementById("tagFilterSection");
+      const tagList = document.getElementById("sidebarTags");
+
+      if (allTags.length === 0) {
+        tagSection.style.display = "none";
+        return;
+      }
+
+      tagSection.style.display = "block";
+      tagList.innerHTML = allTags.map(t => `
+        <button class="tag-btn ${activeTag === t ? 'active' : ''}" onclick="setFilterTag('${escapeHTML(t)}')">#${escapeHTML(t)}</button>
+      `).join("");
+
+      if (activeTag) {
+        tagList.innerHTML += `<button class="tag-btn" onclick="setFilterTag(null)" style="background:var(--danger); color:white; border-color:var(--danger)">Clear Filter</button>`;
+      }
+    }
+
+    window.setFilterTag = (tag) => {
+      activeTag = activeTag === tag ? null : tag;
+      render();
+    };
+
+    // Modal Logic
+    function openModal(isEdit = false) {
+      document.getElementById("modalTitle").textContent = isEdit ? "Edit Dream" : "Log a Dream";
+      modal.classList.add("active");
+      if (!isEdit) {
+        document.getElementById("dreamId").value = "";
+        document.getElementById("dreamTitle").value = "";
+        document.getElementById("dreamBody").value = "";
+        document.getElementById("dreamMood").value = "";
+        document.getElementById("dreamTags").value = "";
+        document.getElementById("dreamLucid").checked = false;
+        document.getElementById("dreamNightmare").checked = false;
+        updateToggles();
+      }
+    }
+
+    function closeModal() {
+      modal.classList.remove("active");
+    }
+
+    document.getElementById("newDreamBtn").addEventListener("click", () => openModal(false));
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+
+    // Toggle Logic
+    function updateToggles() {
+      document.getElementById("lblLucid").classList.toggle("active", document.getElementById("dreamLucid").checked);
+      document.getElementById("lblNightmare").classList.toggle("active", document.getElementById("dreamNightmare").checked);
+    }
+    document.getElementById("dreamLucid").addEventListener("change", updateToggles);
+    document.getElementById("dreamNightmare").addEventListener("change", updateToggles);
+
+    // CRUD Logic
+    document.getElementById("saveDreamBtn").addEventListener("click", () => {
+      const id = document.getElementById("dreamId").value;
+      const title = document.getElementById("dreamTitle").value.trim();
+      const body = document.getElementById("dreamBody").value.trim();
+      if (!body) return alert("Please write something in the dream content.");
+
+      const tagsRaw = document.getElementById("dreamTags").value;
+      const tags = [...new Set(tagsRaw.split(",").map(t => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean))];
+
+      const dreamData = {
+        id: id || crypto.randomUUID(),
+        title,
         body,
-        mood: document.getElementById("mood").value,
-        lucid: document.getElementById("lucid").checked,
-        tags: parseTags(document.getElementById("tags").value),
-        createdAt: new Date().toISOString(),
+        mood: document.getElementById("dreamMood").value,
+        tags,
+        lucid: document.getElementById("dreamLucid").checked,
+        nightmare: document.getElementById("dreamNightmare").checked,
+        date: new Date().toISOString()
       };
 
-      dreams.push(dream);
-      saveDreams();
-      renderDreams();
-      dreamForm.reset();
-      document.getElementById("body").focus();
+      if (id) {
+        const index = dreams.findIndex(d => d.id === id);
+        dreamData.date = dreams[index].date; // preserve original date
+        dreams[index] = dreamData;
+      } else {
+        dreams.push(dreamData);
+      }
+
+      saveData();
+      render();
+      closeModal();
     });
 
-    dreamList.addEventListener("click", (event) => {
-      const button = event.target.closest(".delete-btn");
-      if (!button) return;
-      const id = button.dataset.id;
-      if (!confirm("Delete this dream?")) return;
+    window.deleteDream = (id) => {
+      if (confirm("Are you sure you want to delete this dream?")) {
+        dreams = dreams.filter(d => d.id !== id);
+        if (activeTag && !dreams.some(d => d.tags.includes(activeTag))) activeTag = null;
+        saveData();
+        render();
+      }
+    };
 
-      dreams = dreams.filter((dream) => dream.id !== id);
-      saveDreams();
-      renderDreams();
+    window.editDream = (id) => {
+      const d = dreams.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById("dreamId").value = d.id;
+      document.getElementById("dreamTitle").value = d.title || "";
+      document.getElementById("dreamBody").value = d.body;
+      document.getElementById("dreamMood").value = d.mood || "";
+      document.getElementById("dreamTags").value = d.tags.join(", ");
+      document.getElementById("dreamLucid").checked = d.lucid;
+      document.getElementById("dreamNightmare").checked = d.nightmare;
+      updateToggles();
+      openModal(true);
+    };
+
+    // Search
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value.toLowerCase();
+      render();
     });
 
-    searchInput.addEventListener("input", renderDreams);
-    clearBtn.addEventListener("click", () => {
-      dreamForm.reset();
-      document.getElementById("body").focus();
-    });
-
-    exportBtn.addEventListener("click", () => {
+    // Import / Export
+    document.getElementById("exportBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(dreams, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `dream-journal-${new Date().toISOString().slice(0, 10)}.json`;
-      link.click();
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `oneiro_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
       URL.revokeObjectURL(url);
     });
 
-    renderDreams();
+    document.getElementById("importFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const imported = JSON.parse(event.target.result);
+          if (Array.isArray(imported)) {
+            // Merge and avoid ID duplicates
+            const existingIds = new Set(dreams.map(d => d.id));
+            const newDreams = imported.filter(d => !existingIds.has(d.id));
+            dreams = [...dreams, ...newDreams];
+            saveData();
+            render();
+            alert(`Successfully imported ${newDreams.length} dreams.`);
+          }
+        } catch (err) {
+          alert("Invalid JSON file.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = ""; // reset
+    });
+
+    // Utils
+    function escapeHTML(str = "") {
+      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[m]);
+    }
+    
+    function formatDate(iso) {
+      return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+
+    init();
   </script>
 </body>
 </html>
