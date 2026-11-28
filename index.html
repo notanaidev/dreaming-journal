@@ -1,713 +1,1300 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
   <title>Oneiro — Dream Journal</title>
   <style>
-    /* SYSTEM VARIABLES & THEMES */
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      --font-serif: "Georgia", "Times New Roman", serif;
-      
-      /* Light Theme (Default) */
-      --bg: #f8f9fa;
-      --surface: #ffffff;
-      --surface-hover: #f1f3f5;
-      --text-main: #111827;
-      --text-muted: #6b7280;
-      --border: #e5e7eb;
-      --primary: #4f46e5;
-      --primary-hover: #4338ca;
-      --primary-text: #ffffff;
-      --danger: #ef4444;
-      --danger-bg: #fef2f2;
-      --tag-bg: #f3f4f6;
-      --tag-text: #4b5563;
-      --sidebar-bg: #ffffff;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --dream-font: var(--font-serif);
+      --dream-size: 16px;
+
+      --bg: #f8f9fa; --surface: #ffffff; --surface-hover: #f1f3f5;
+      --text-main: #111827; --text-muted: #6b7280; --border: #e5e7eb;
+      --primary: #4f46e5; --primary-hover: #4338ca; --primary-text: #ffffff;
+      --danger: #ef4444; --danger-bg: #fef2f2;
+      --tag-bg: #f3f4f6; --tag-text: #4b5563; --sidebar-bg: #ffffff;
+      --mark: #fde68a; --mark-text: #111827;
       --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
       --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
       --radius: 8px;
     }
-
     [data-theme="dark"] {
-      --bg: #121212;
-      --surface: #1e1e1e;
-      --surface-hover: #2d2d2d;
-      --text-main: #ededed;
-      --text-muted: #a3a3a3;
-      --border: #333333;
-      --primary: #6366f1;
-      --primary-hover: #818cf8;
-      --tag-bg: #2d2d2d;
-      --tag-text: #d4d4d4;
-      --sidebar-bg: #181818;
+      --bg: #121212; --surface: #1e1e1e; --surface-hover: #2d2d2d;
+      --text-main: #ededed; --text-muted: #a3a3a3; --border: #333333;
+      --danger-bg: #3b1a1a;
+      --tag-bg: #2d2d2d; --tag-text: #d4d4d4; --sidebar-bg: #181818;
+      --mark: #854d0e; --mark-text: #fef9c3;
       --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
       --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
+    [hidden] { display: none !important; }
     body {
-      font-family: var(--font-sans);
-      background-color: var(--bg);
-      color: var(--text-main);
-      height: 100vh;
-      display: flex;
-      overflow: hidden;
-      transition: background-color 0.3s, color 0.3s;
+      font-family: var(--font-sans); background: var(--bg); color: var(--text-main);
+      height: 100vh; height: 100dvh; display: flex; overflow: hidden;
+      transition: background-color .3s, color .3s;
     }
+    button { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; padding: 0 1px; }
 
-    /* LAYOUT */
+    /* SIDEBAR */
     .sidebar {
-      width: 280px;
-      background-color: var(--sidebar-bg);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      padding: 20px;
-      flex-shrink: 0;
+      width: 290px; background: var(--sidebar-bg); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 20px; flex-shrink: 0; overflow-y: auto;
+      transition: transform .25s;
     }
-
-    .main-content {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    }
-
-    /* SIDEBAR ELEMENTS */
-    .brand {
-      font-weight: 700;
-      font-size: 18px;
-      letter-spacing: -0.5px;
-      margin-bottom: 24px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: -.5px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
     .brand svg { width: 24px; height: 24px; color: var(--primary); }
+    .brand .close-nav { margin-left: auto; }
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
+    .scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 55; }
 
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 16px;
-      border-radius: var(--radius);
-      border: 1px solid transparent;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-      font-family: var(--font-sans);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: var(--radius); border: 1px solid transparent;
+      font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s;
     }
-
-    .btn-primary {
-      background-color: var(--primary);
-      color: var(--primary-text);
-      width: 100%;
-      margin-bottom: 24px;
-      box-shadow: var(--shadow-sm);
-    }
-    .btn-primary:hover { background-color: var(--primary-hover); }
-
-    .btn-ghost {
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      font-size: 13px;
-    }
+    .btn-primary { background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-sm); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-block { width: 100%; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border-color: var(--border); padding: 6px 12px; font-size: 13px; }
     .btn-ghost:hover { background: var(--surface-hover); color: var(--text-main); }
+    .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); padding: 6px 12px; font-size: 13px; }
+    .btn-danger:hover { background: var(--danger-bg); }
+    .link { background: none; border: none; color: var(--primary); cursor: pointer; font-size: 13px; padding: 0; margin: -6px 0 14px; }
+    .link:hover { text-decoration: underline; }
 
-    /* SEARCH */
-    .search-box {
-      position: relative;
-      margin-bottom: 20px;
+    .nav { display: flex; flex-direction: column; gap: 2px; margin: 16px 0; }
+    .nav button {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: none; background: transparent;
+      color: var(--text-muted); border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; text-align: left;
     }
+    .nav button:hover { background: var(--surface-hover); color: var(--text-main); }
+    .nav button[aria-current="page"] { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); }
+    .nav svg { width: 16px; height: 16px; }
+
+    .search-box { position: relative; margin-bottom: 16px; }
     .search-box input {
-      width: 100%;
-      padding: 10px 12px 10px 34px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-      color: var(--text-main);
-      font-size: 14px;
-      outline: none;
+      width: 100%; padding: 10px 12px 10px 34px; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface); color: var(--text-main); font-size: 14px; outline: none;
     }
     .search-box input:focus { border-color: var(--primary); }
-    .search-box svg {
-      position: absolute; left: 10px; top: 11px;
-      width: 16px; height: 16px; color: var(--text-muted);
-    }
+    .search-box svg { position: absolute; left: 10px; top: 11px; width: 16px; height: 16px; color: var(--text-muted); }
 
-    /* SIDEBAR SECTIONS */
-    .side-section { margin-bottom: 24px; }
-    .side-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 10px; }
-    
-    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .tag-btn {
-      background: var(--tag-bg);
-      color: var(--tag-text);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 99px;
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.2s;
+    .side-section { margin-bottom: 20px; }
+    .side-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: .5px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .side-title button { text-transform: none; letter-spacing: 0; font-weight: 500; }
+    .chips, .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip, .tag-btn {
+      background: var(--tag-bg); color: var(--tag-text); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 99px; font-size: 12px; cursor: pointer; transition: all .15s;
     }
-    .tag-btn:hover, .tag-btn.active {
-      background: var(--primary);
-      color: white;
-      border-color: var(--primary);
+    .chip:hover, .tag-btn:hover { border-color: var(--primary); }
+    .chip[aria-pressed="true"], .tag-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tag-btn small { opacity: .65; margin-left: 3px; }
+    .field-row { display: flex; gap: 8px; margin-top: 8px; }
+    .sidebar select, .sidebar input[type="date"] {
+      width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface); color: var(--text-main); font-size: 13px; min-width: 0;
     }
+    .sidebar-footer { margin-top: auto; padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 
-    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 10px;
-      border-radius: var(--radius);
-      text-align: center;
-    }
-    .stat-val { font-size: 20px; font-weight: 700; color: var(--primary); }
-    .stat-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
-
-    /* SIDEBAR FOOTER */
-    .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-    
-    /* MAIN HEADER */
+    /* HEADER */
     .main-header {
-      padding: 20px 32px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      background: var(--bg);
-      z-index: 10;
+      padding: 18px 32px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+      align-items: center; gap: 12px; position: sticky; top: 0; background: var(--bg); z-index: 10;
     }
-    .main-title { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
-    
-    /* DREAM LIST */
-    .dream-feed { padding: 32px; max-width: 900px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
-    
+    .main-title { font-size: 20px; font-weight: 600; letter-spacing: -.5px; }
+    .main-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .only-mobile { display: none; }
+
+    /* FEED & CARDS */
+    .content { padding: 32px; max-width: 920px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+    .banner {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between;
+      padding: 12px 16px; border-radius: var(--radius); font-size: 14px;
+      background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+    }
     .dream-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      box-shadow: var(--shadow-sm);
-      transition: transform 0.2s, box-shadow 0.2s;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px 24px; box-shadow: var(--shadow-sm); transition: box-shadow .2s;
     }
     .dream-card:hover { box-shadow: var(--shadow-md); }
-
-    .dream-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
-    .dream-card-title { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .dream-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+    .dream-card-title { font-size: 18px; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
     .dream-card-date { font-size: 13px; color: var(--text-muted); }
-    
     .dream-card-body {
-      font-family: var(--font-serif);
-      font-size: 16px;
-      line-height: 1.6;
-      color: var(--text-main);
-      white-space: pre-wrap;
-      margin-bottom: 16px;
+      font-family: var(--dream-font); font-size: var(--dream-size); line-height: 1.65;
+      white-space: pre-wrap; margin-bottom: 14px; overflow-wrap: anywhere;
     }
-
+    .dream-card-body.clamp { display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+    .notes { border-left: 3px solid var(--primary); background: var(--surface-hover); padding: 10px 14px; border-radius: 0 var(--radius) var(--radius) 0; font-size: 14px; line-height: 1.55; margin-bottom: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .notes b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 4px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
     .dream-card-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    
-    .badge {
-      font-size: 12px;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
+    .badge { font-size: 12px; padding: 4px 8px; border-radius: 4px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; border: none; }
     .badge-lucid { background: #e0e7ff; color: #4338ca; }
     .badge-nightmare { background: #fee2e2; color: #b91c1c; }
+    .badge-recurring { background: #fef3c7; color: #92400e; }
     .badge-mood { background: var(--surface-hover); color: var(--text-muted); border: 1px solid var(--border); }
     .badge-tag { background: var(--tag-bg); color: var(--tag-text); cursor: pointer; }
     .badge-tag:hover { background: var(--border); }
-
     [data-theme="dark"] .badge-lucid { background: #312e81; color: #c7d2fe; }
     [data-theme="dark"] .badge-nightmare { background: #7f1d1d; color: #fecaca; }
-
-    .card-actions { margin-left: auto; display: flex; gap: 8px; opacity: 0; transition: opacity 0.2s; }
-    .dream-card:hover .card-actions { opacity: 1; }
-    .icon-btn { background: transparent; border: none; cursor: pointer; color: var(--text-muted); padding: 4px; border-radius: 4px; }
+    [data-theme="dark"] .badge-recurring { background: #78350f; color: #fde68a; }
+    .card-actions { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+    .card-actions .edit-del { display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+    .dream-card:hover .edit-del, .dream-card:focus-within .edit-del { opacity: 1; }
+    @media (hover: none) { .card-actions .edit-del { opacity: 1; } }
+    .icon-btn { background: transparent; border: none; cursor: pointer; color: var(--text-muted); padding: 5px; border-radius: 4px; display: inline-flex; font-size: 18px; line-height: 1; }
     .icon-btn:hover { background: var(--surface-hover); color: var(--text-main); }
     .icon-btn.delete:hover { color: var(--danger); background: var(--danger-bg); }
+    .icon-btn.fav.on { color: #f59e0b; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 16px; opacity: .5; }
+    .empty-state h3 { color: var(--text-main); margin-bottom: 6px; }
+    .empty-state .btn { margin-top: 16px; }
 
-    /* MODAL / DRAWER */
+    /* CALENDAR */
+    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cal-head h2 { font-size: 18px; font-weight: 600; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-dow { text-align: center; font-size: 12px; color: var(--text-muted); font-weight: 600; padding: 4px 0; }
+    .cal-day {
+      min-height: 52px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-main);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font-size: 13px;
+    }
+    .cal-day:hover { border-color: var(--primary); }
+    .cal-day.empty { visibility: hidden; border: none; cursor: default; }
+    .cal-day.has { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); font-weight: 600; }
+    .cal-day.today { border-color: var(--primary); }
+    .cal-day.sel { background: var(--primary); color: #fff; }
+    .cal-day .dots { font-size: 10px; line-height: 1; letter-spacing: 1px; height: 10px; }
+
+    /* INSIGHTS */
+    .stat-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); padding: 14px; border-radius: var(--radius); }
+    .stat-val { font-size: 24px; font-weight: 700; color: var(--primary); }
+    .stat-lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; letter-spacing: .4px; }
+    .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+    .panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+    .panel p.hint { font-size: 12px; color: var(--text-muted); margin-top: 10px; }
+    .bar-row { display: grid; grid-template-columns: 90px 1fr 28px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 7px; }
+    .bar-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-row .track { background: var(--tag-bg); border-radius: 99px; height: 8px; overflow: hidden; }
+    .bar-row .track i { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+    .bar-row .n { text-align: right; color: var(--text-muted); }
+    .mbars { display: flex; gap: 6px; }
+    .mcol { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--text-muted); }
+    .mtrack { height: 100px; width: 100%; display: flex; align-items: flex-end; }
+    .mtrack i { display: block; width: 100%; background: var(--primary); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
+    .heat { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+    .hc { display: block; border-radius: 3px; background: var(--tag-bg); }
+    .hc.blank { background: transparent; }
+    .hc.lv1 { background: color-mix(in srgb, var(--primary) 35%, var(--tag-bg)); }
+    .hc.lv2 { background: color-mix(in srgb, var(--primary) 65%, var(--tag-bg)); }
+    .hc.lv3 { background: var(--primary); }
+    .word-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+    .word-cloud button { background: var(--tag-bg); color: var(--tag-text); border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+    .word-cloud button:hover { border-color: var(--primary); }
+    .word-cloud small { opacity: .6; margin-left: 4px; }
+
+    /* MODALS */
     .modal-overlay {
-      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.5);
-      display: flex; justify-content: center; align-items: center;
-      opacity: 0; pointer-events: none; transition: opacity 0.2s;
-      z-index: 100;
+      position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; justify-content: center; align-items: center;
+      padding: 16px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 100;
     }
     .modal-overlay.active { opacity: 1; pointer-events: all; }
-
     .modal {
-      background: var(--surface);
-      width: 100%; max-width: 600px;
-      border-radius: 12px;
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-      transform: translateY(20px);
-      transition: transform 0.2s;
-      border: 1px solid var(--border);
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
+      background: var(--surface); width: 100%; max-width: 640px; border-radius: 12px; border: 1px solid var(--border);
+      box-shadow: 0 25px 50px -12px rgb(0 0 0 / .25); transform: translateY(20px); transition: transform .2s;
+      max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column;
     }
-    .modal-overlay.active .modal { transform: translateY(0); }
-
-    .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-overlay.active .modal { transform: none; }
+    .modal-header { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
     .modal-title { font-size: 18px; font-weight: 600; }
     .modal-body { padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
-    .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px; }
+    .modal-footer { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px; align-items: center; }
+    .modal-footer .spacer { margin-right: auto; font-size: 12px; color: var(--text-muted); }
 
-    /* FORM INPUTS */
     .form-group { display: flex; flex-direction: column; gap: 6px; }
-    .form-group label { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .form-group label, .form-group .lbl { font-size: 13px; font-weight: 500; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .form-input {
-      width: 100%; padding: 10px 12px;
-      border: 1px solid var(--border); border-radius: var(--radius);
-      background: var(--bg); color: var(--text-main);
-      font-family: var(--font-sans); font-size: 14px; outline: none;
-      transition: border-color 0.2s;
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--bg); color: var(--text-main); font-family: var(--font-sans); font-size: 14px; outline: none; transition: border-color .2s;
     }
     .form-input:focus { border-color: var(--primary); }
-    textarea.form-input { resize: vertical; min-height: 120px; font-family: var(--font-serif); font-size: 15px; line-height: 1.5; }
-
-    .toggle-group { display: flex; gap: 12px; }
+    textarea.form-input { resize: vertical; min-height: 130px; font-family: var(--dream-font); font-size: 15px; line-height: 1.5; }
+    textarea.form-input.short { min-height: 70px; }
+    .prompt { font-size: 13px; color: var(--text-muted); font-style: italic; display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--surface-hover); padding: 8px 12px; border-radius: var(--radius); }
+    .small-btn { background: none; border: none; color: var(--primary); cursor: pointer; font-size: 12px; font-weight: 500; }
+    .small-btn:hover { text-decoration: underline; }
+    .small-btn.rec { color: var(--danger); }
+    .stars { display: flex; gap: 2px; }
+    .stars button { background: none; border: none; cursor: pointer; font-size: 24px; color: var(--border); line-height: 1; padding: 2px; }
+    .stars button.on { color: #f59e0b; }
+    .toggle-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
     .toggle-label {
-      display: flex; align-items: center; gap: 8px;
-      padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius);
-      cursor: pointer; font-size: 13px; font-weight: 500; user-select: none;
-      flex: 1; justify-content: center;
+      position: relative; display: flex; align-items: center; justify-content: center; padding: 8px 12px;
+      border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; font-size: 13px; font-weight: 500; user-select: none; color: var(--text-main);
     }
-    .toggle-label input { display: none; }
-    .toggle-label.active { border-color: var(--primary); background: rgba(79, 70, 229, 0.05); color: var(--primary); }
+    .toggle-label input { position: absolute; opacity: 0; pointer-events: none; }
+    .toggle-label:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary); }
+    .toggle-label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+    .suggest button { font-size: 12px; background: var(--tag-bg); color: var(--tag-text); border: 1px dashed var(--border); border-radius: 99px; padding: 2px 9px; cursor: pointer; }
+    .suggest button:hover { border-color: var(--primary); }
 
-    /* EMPTY STATE */
-    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
-    .empty-state svg { width: 48px; height: 48px; margin-bottom: 16px; opacity: 0.5; }
+    /* SETTINGS */
+    .set-sec h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); margin-bottom: 12px; }
+    .set-sec { padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+    .set-sec:last-child { border-bottom: none; padding-bottom: 0; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; flex-wrap: wrap; }
+    .row .note { font-size: 12px; color: var(--text-muted); flex-basis: 100%; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .seg button { background: transparent; border: none; padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--text-muted); }
+    .seg button.on { background: var(--primary); color: #fff; }
+    .swatches { display: flex; gap: 8px; }
+    .swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .swatches button.on { border-color: var(--text-main); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag-mgr { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+    .tag-mgr .t { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .tag-mgr .t span { flex: 1; }
+    .kbd-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+    kbd { background: var(--tag-bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 12px; }
 
-    /* SCROLLBAR */
-    ::-webkit-scrollbar { width: 8px; }
+    /* TOAST & LOCK */
+    #toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 300; align-items: center; width: calc(100% - 32px); pointer-events: none; }
+    .toast { background: #1f2937; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; display: flex; gap: 14px; align-items: center; box-shadow: var(--shadow-md); pointer-events: all; max-width: 480px; }
+    .toast.error { background: #b91c1c; }
+    .toast button { background: none; border: none; color: #a5b4fc; font-weight: 600; cursor: pointer; font-size: 14px; }
+    #lock { position: fixed; inset: 0; background: var(--bg); z-index: 400; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    #lock form { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 28px; width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
+    #lock .err { color: var(--danger); font-size: 13px; min-height: 18px; }
+    body.locked .sidebar, body.locked .main { display: none; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* MOBILE */
+    @media (max-width: 820px) {
+      .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: 290px; max-width: 86vw; transform: translateX(-100%); z-index: 60; box-shadow: var(--shadow-md); }
+      body.nav-open .sidebar { transform: none; }
+      body.nav-open .scrim { display: block; }
+      .only-mobile { display: inline-flex; }
+      .main-header { padding: 12px 16px; }
+      .content { padding: 16px; }
+      .dream-card { padding: 18px; }
+      .form-row { grid-template-columns: 1fr; }
+      .modal-overlay { padding: 0; align-items: flex-end; }
+      .modal { max-width: 100%; border-radius: 16px 16px 0 0; max-height: 96dvh; }
+      .cal-day { min-height: 44px; }
+      .hide-mobile { display: none; }
+    }
+
+    @media print {
+      .sidebar, .scrim, .main-header, .card-actions, .banner, #toasts, .link, #lock { display: none !important; }
+      body { display: block; height: auto; overflow: visible; background: #fff; color: #000; }
+      .main { overflow: visible; }
+      .content { max-width: none; padding: 0; }
+      .dream-card { break-inside: avoid; box-shadow: none; }
+      .dream-card-body.clamp { display: block; -webkit-line-clamp: unset; }
+    }
   </style>
 </head>
 <body>
 
-  <!-- SIDEBAR -->
-  <aside class="sidebar">
+  <div id="lock" hidden>
+    <form id="lockForm" autocomplete="off">
+      <h2>Oneiro is locked</h2>
+      <input type="password" id="lockInput" class="form-input" placeholder="Enter PIN" aria-label="PIN" />
+      <div class="err" id="lockErr" role="alert"></div>
+      <button class="btn btn-primary btn-block" type="submit">Unlock</button>
+    </form>
+  </div>
+
+  <div class="scrim" id="scrim" data-act="close-nav"></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Navigation and filters">
     <div class="brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
       Oneiro
+      <button class="icon-btn close-nav only-mobile" data-act="close-nav" aria-label="Close menu">✕</button>
     </div>
-    
-    <button class="btn btn-primary" id="newDreamBtn">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-      New Entry
-    </button>
+
+    <button class="btn btn-primary btn-block" data-act="new" title="Shortcut: N">+ New Entry</button>
+
+    <nav class="nav" aria-label="Views">
+      <button data-act="view" data-view="journal" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>Journal</button>
+      <button data-act="view" data-view="calendar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Calendar</button>
+      <button data-act="view" data-view="insights">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Insights</button>
+    </nav>
 
     <div class="search-box">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="text" id="searchInput" placeholder="Search dreams..." />
+      <input type="search" id="searchInput" placeholder="Search dreams…  ( / )" aria-label="Search dreams" />
     </div>
 
     <div class="side-section">
-      <div class="side-title">Stats</div>
-      <div class="stats-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="statTotal">0</div>
-          <div class="stat-lbl">Entries</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="statLucid">0</div>
-          <div class="stat-lbl">Lucid</div>
-        </div>
+      <div class="side-title">Filters <button class="small-btn" id="clearFilters" data-act="clear-filters" hidden>Clear all</button></div>
+      <div class="chips" id="typeChips">
+        <button class="chip" data-act="toggle-type" data-type="lucid" aria-pressed="false">Lucid</button>
+        <button class="chip" data-act="toggle-type" data-type="nightmare" aria-pressed="false">Nightmare</button>
+        <button class="chip" data-act="toggle-type" data-type="recurring" aria-pressed="false">Recurring</button>
+        <button class="chip" data-act="toggle-type" data-type="favorite" aria-pressed="false">★ Favorites</button>
+      </div>
+      <div class="field-row"><select id="moodFilter" aria-label="Filter by mood"></select></div>
+      <div class="field-row">
+        <input type="date" id="fromDate" aria-label="From date" />
+        <input type="date" id="toDate" aria-label="To date" />
+      </div>
+      <div class="field-row">
+        <select id="sortSelect" aria-label="Sort order">
+          <option value="newest">Sort: Newest first</option>
+          <option value="oldest">Sort: Oldest first</option>
+          <option value="longest">Sort: Longest</option>
+          <option value="vivid">Sort: Most vivid</option>
+        </select>
       </div>
     </div>
 
-    <div class="side-section" id="tagFilterSection" style="display: none;">
-      <div class="side-title">Filter by Tag</div>
+    <div class="side-section" id="tagFilterSection" hidden>
+      <div class="side-title">Tags</div>
       <div class="tag-list" id="sidebarTags"></div>
     </div>
 
     <div class="sidebar-footer">
-      <button class="btn btn-ghost" id="themeToggle">
-        <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-        <span id="themeText">Dark Mode</span>
-      </button>
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-ghost" id="exportBtn" style="flex: 1;">Export</button>
-        <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()" style="flex: 1;">Import</button>
-        <input type="file" id="importFile" accept=".json" style="display: none;" />
+      <button class="btn btn-ghost" data-act="random">Surprise me — random dream</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost" style="flex:1" data-act="settings">Settings</button>
+        <button class="btn btn-ghost" style="flex:1" data-act="lock" id="lockBtn" hidden>Lock</button>
+        <button class="btn btn-ghost" data-act="help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
       </div>
+      <div style="font-size:11px; color:var(--text-muted); text-align:center;">Stored on this device only</div>
     </div>
   </aside>
 
-  <!-- MAIN CONTENT -->
-  <main class="main-content">
+  <main class="main">
     <header class="main-header">
-      <div class="main-title" id="viewTitle">All Dreams</div>
-      <div style="font-size: 13px; color: var(--text-muted);">Local-first & secure</div>
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        <button class="icon-btn only-mobile" data-act="open-nav" aria-label="Open menu">☰</button>
+        <div>
+          <div class="main-title" id="viewTitle">All Dreams</div>
+          <div class="main-sub" id="viewSub"></div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-primary only-mobile" data-act="new" style="padding:8px 12px">+ New</button>
+      </div>
     </header>
-
-    <div class="dream-feed" id="dreamFeed"></div>
+    <div class="content" id="content" aria-live="polite"></div>
   </main>
 
-  <!-- MODAL -->
-  <div class="modal-overlay" id="dreamModal">
-    <div class="modal">
+  <!-- EDITOR -->
+  <div class="modal-overlay" id="editorModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-header">
         <div class="modal-title" id="modalTitle">Log a Dream</div>
-        <button class="icon-btn" id="closeModalBtn">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
+        <button class="icon-btn" data-act="close-editor" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="dreamId" />
-        <div class="form-group">
-          <label>Title (Optional)</label>
-          <input type="text" id="dreamTitle" class="form-input" placeholder="e.g. Flying over the city..." />
+        <div class="prompt" id="promptWrap"><span id="promptLine"></span><button class="small-btn" data-act="shuffle-prompt" type="button">Another</button></div>
+        <div class="prompt" id="draftNote" hidden><span>Restored your unsaved draft.</span><button class="small-btn" data-act="discard-draft" type="button">Discard draft</button></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dreamTitle">Title (optional)</label>
+            <input type="text" id="dreamTitle" class="form-input" placeholder="e.g. Flying over the city…" maxlength="200" />
+          </div>
+          <div class="form-group">
+            <label for="dreamDate">Date &amp; time</label>
+            <input type="datetime-local" id="dreamDate" class="form-input" />
+          </div>
         </div>
         <div class="form-group">
-          <label>Dream Content</label>
-          <textarea id="dreamBody" class="form-input" placeholder="I was walking through..." required></textarea>
+          <label for="dreamBody"><span>Dream</span>
+            <span><button class="small-btn" type="button" id="dictateBtn" data-act="dictate" hidden>🎤 Dictate</button> <span id="wordCount">0 words</span></span></label>
+          <textarea id="dreamBody" class="form-input" placeholder="I was walking through…"></textarea>
         </div>
         <div class="form-group">
-          <label>Mood</label>
-          <select id="dreamMood" class="form-input">
-            <option value="">Select mood...</option>
-            <option>Peaceful</option>
-            <option>Happy</option>
-            <option>Neutral</option>
-            <option>Anxious</option>
-            <option>Scary</option>
-            <option>Weird</option>
-          </select>
+          <label for="dreamNotes">Reflection / interpretation (optional)</label>
+          <textarea id="dreamNotes" class="form-input short" placeholder="What might it mean? What was happening in your life?"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dreamMood">Mood</label>
+            <select id="dreamMood" class="form-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="dreamHours">Hours slept (optional)</label>
+            <input type="number" id="dreamHours" class="form-input" min="0" max="24" step="0.25" placeholder="7.5" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><span class="lbl">Vividness</span><div class="stars" id="vividStars"></div></div>
+          <div class="form-group"><span class="lbl">Sleep quality</span><div class="stars" id="sleepStars"></div></div>
         </div>
         <div class="form-group">
-          <label>Tags (comma separated)</label>
-          <input type="text" id="dreamTags" class="form-input" placeholder="flying, ocean, recurring" />
+          <label for="dreamTags">Tags (comma separated)</label>
+          <input type="text" id="dreamTags" class="form-input" placeholder="flying, ocean, school" autocomplete="off" />
+          <div class="suggest" id="tagSuggest"></div>
         </div>
-        <div class="form-group" style="margin-top: 8px;">
-          <label>Type</label>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dreamPeople">People</label>
+            <input type="text" id="dreamPeople" class="form-input" placeholder="Mom, an old friend" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="dreamPlaces">Places</label>
+            <input type="text" id="dreamPlaces" class="form-input" placeholder="childhood house, airport" autocomplete="off" />
+          </div>
+        </div>
+        <div class="form-group">
+          <span class="lbl">Type</span>
           <div class="toggle-group">
-            <label class="toggle-label" id="lblLucid">
-              <input type="checkbox" id="dreamLucid" />
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-              Lucid
-            </label>
-            <label class="toggle-label" id="lblNightmare">
-              <input type="checkbox" id="dreamNightmare" />
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-              Nightmare
-            </label>
+            <label class="toggle-label"><input type="checkbox" id="dreamLucid" /> Lucid</label>
+            <label class="toggle-label"><input type="checkbox" id="dreamNightmare" /> Nightmare</label>
+            <label class="toggle-label"><input type="checkbox" id="dreamRecurring" /> Recurring</label>
+            <label class="toggle-label"><input type="checkbox" id="dreamFavorite" /> ★ Favorite</label>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-ghost" id="cancelModalBtn">Cancel</button>
-        <button class="btn btn-primary" id="saveDreamBtn" style="width: auto; margin: 0;">Save Entry</button>
+        <span class="spacer hide-mobile">Ctrl/⌘ + Enter to save</span>
+        <button class="btn btn-ghost" data-act="close-editor">Cancel</button>
+        <button class="btn btn-primary" id="saveDreamBtn" data-act="save">Save Entry</button>
       </div>
     </div>
   </div>
 
+  <!-- SETTINGS -->
+  <div class="modal-overlay" id="settingsModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-header">
+        <div class="modal-title" id="settingsTitle">Settings &amp; Data</div>
+        <button class="icon-btn" data-act="close-modal" data-modal="settingsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="settingsBody"></div>
+    </div>
+  </div>
+
+  <!-- HELP -->
+  <div class="modal-overlay" id="helpModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="max-width:420px">
+      <div class="modal-header">
+        <div class="modal-title" id="helpTitle">Keyboard shortcuts</div>
+        <button class="icon-btn" data-act="close-modal" data-modal="helpModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kbd-list">
+          <kbd>N</kbd><span>New entry</span>
+          <kbd>/</kbd><span>Focus search</span>
+          <kbd>1</kbd><span>Journal view</span>
+          <kbd>2</kbd><span>Calendar view</span>
+          <kbd>3</kbd><span>Insights view</span>
+          <kbd>R</kbd><span>Random dream</span>
+          <kbd>Ctrl/⌘ + Enter</kbd><span>Save entry (in editor)</span>
+          <kbd>Esc</kbd><span>Close dialog</span>
+          <kbd>?</kbd><span>This help</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json,application/json" hidden />
+  <div id="toasts" role="status" aria-live="polite"></div>
+
   <script>
-    const STORAGE_KEY = "oneiro_dreams_v2";
-    const THEME_KEY = "oneiro_theme";
+  (() => {
+    "use strict";
 
-    // State
-    let dreams = [];
-    let activeTag = null;
-    let searchQuery = "";
+    /* ---------- constants & helpers ---------- */
+    const KEYS = { data: "oneiro_dreams_v2", settings: "oneiro_settings_v3", draft: "oneiro_draft_v3", legacyTheme: "oneiro_theme" };
+    const MOODS = ["Peaceful", "Happy", "Exciting", "Neutral", "Sad", "Anxious", "Scary", "Weird"];
+    const PROMPTS = [
+      "Where were you, and who was with you?",
+      "What was the very first thing you felt?",
+      "Was there anything impossible that felt completely normal?",
+      "What colors, sounds or smells do you remember?",
+      "How did it end — or how did you wake up?",
+      "Did any place or person from real life show up in a strange form?",
+      "What were you trying to do or get to?",
+      "Is any part of this dream familiar from an earlier one?"
+    ];
+    const ACCENTS = {
+      indigo: ["#4f46e5", "#4338ca", "#6366f1", "#818cf8"],
+      violet: ["#7c3aed", "#6d28d9", "#8b5cf6", "#a78bfa"],
+      rose:   ["#e11d48", "#be123c", "#f43f5e", "#fb7185"],
+      teal:   ["#0d9488", "#0f766e", "#14b8a6", "#2dd4bf"],
+      amber:  ["#d97706", "#b45309", "#f59e0b", "#fbbf24"]
+    };
+    const STOP = new Set(("about above after again also always another around because been before being between both came come could does doing down during each even ever every from gets going gone gotten had has have having here himself into just like made make many more most much must myself near never next once only other onto our ours out over really same should since some something still such than that their them then there these they thing things this those though through too under until upon very want wanted was were what when where which while whole will with without would your yourself dream dreams dreamt suddenly started seemed seem felt feel found knew know there's walked walking went looked looking back one two").split(" "));
 
-    // Elements
-    const feed = document.getElementById("dreamFeed");
-    const modal = document.getElementById("dreamModal");
-    const viewTitle = document.getElementById("viewTitle");
+    const $ = id => document.getElementById(id);
+    const pad = n => String(n).padStart(2, "0");
+    const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const esc = (s = "") => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[m]);
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const dayKey = v => { const d = new Date(v); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+    const keyToDate = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+    const addDays = (k, n) => { const d = keyToDate(k); return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+    const todayKey = () => dayKey(new Date());
+    const toLocalInput = v => { const d = new Date(v); return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const wordCount = s => (s.trim().match(/\S+/g) || []).length;
+    const fmtDate = iso => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    const clampInt = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0; };
 
-    // Init
-    function init() {
-      loadTheme();
-      loadData();
-      render();
-    }
+    const store = {
+      get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+      del(k) { try { localStorage.removeItem(k); } catch {} }
+    };
 
-    // Theme Logic
-    function loadTheme() {
-      const savedTheme = localStorage.getItem(THEME_KEY) || "light";
-      document.documentElement.setAttribute("data-theme", savedTheme);
-      updateThemeBtn(savedTheme);
-    }
-
-    document.getElementById("themeToggle").addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme");
-      const next = current === "light" ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", next);
-      localStorage.setItem(THEME_KEY, next);
-      updateThemeBtn(next);
-    });
-
-    function updateThemeBtn(theme) {
-      document.getElementById("themeText").textContent = theme === "light" ? "Dark Mode" : "Light Mode";
-      const icon = document.getElementById("themeIcon");
-      if (theme === "light") {
-        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
-      } else {
-        icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+    function cleanList(x, lower) {
+      const arr = Array.isArray(x) ? x : typeof x === "string" ? x.split(",") : [];
+      const seen = new Set(), out = [];
+      for (let t of arr) {
+        t = String(t).trim().replace(/^#/, "").slice(0, 40);
+        if (lower) t = t.toLowerCase();
+        const key = t.toLowerCase();
+        if (t && !seen.has(key)) { seen.add(key); out.push(t); }
       }
+      return out.slice(0, 40);
     }
 
-    // Data Logic
+    function normalize(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const body = String(raw.body ?? "").trim();
+      if (!body) return null;
+      const dt = new Date(raw.date);
+      const hours = raw.hours === null || raw.hours === "" || raw.hours === undefined ? null : Number(raw.hours);
+      return {
+        id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 80) : uid(),
+        title: String(raw.title || "").slice(0, 200),
+        body,
+        notes: String(raw.notes || ""),
+        date: isNaN(dt) ? new Date().toISOString() : dt.toISOString(),
+        mood: MOODS.includes(raw.mood) ? raw.mood : "",
+        tags: cleanList(raw.tags, true),
+        people: cleanList(raw.people, false),
+        places: cleanList(raw.places, false),
+        lucid: !!raw.lucid, nightmare: !!raw.nightmare, recurring: !!raw.recurring, favorite: !!raw.favorite,
+        vividness: clampInt(raw.vividness, 0, 5),
+        sleep: clampInt(raw.sleep, 0, 5),
+        hours: Number.isFinite(hours) && hours >= 0 && hours <= 24 ? hours : null
+      };
+    }
+
+    /* ---------- state ---------- */
+    let dreams = [];
+    let settings = { theme: "auto", accent: "indigo", font: "serif", size: 16, pin: null, salt: null, lastExport: 0 };
+    const now = new Date();
+    const state = {
+      view: "journal", q: "", tags: new Set(), types: new Set(), mood: "", from: "", to: "", sort: "newest",
+      limit: 30, onlyId: null, day: null, cal: { y: now.getFullYear(), m: now.getMonth() }, backupDismissed: false
+    };
+    let form = { vivid: 0, sleep: 0 };
+    let editorSnapshot = "";
+    let lastDeleted = null;
+    let importMode = "merge";
+
     function loadData() {
       try {
-        dreams = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        const parsed = JSON.parse(store.get(KEYS.data) || "[]");
+        const list = Array.isArray(parsed) ? parsed : [];
+        const ids = new Set();
+        dreams = list.map(normalize).filter(Boolean).filter(d => !ids.has(d.id) && ids.add(d.id));
       } catch { dreams = []; }
     }
-
     function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(dreams));
+      if (!store.set(KEYS.data, JSON.stringify(dreams))) {
+        toast("Couldn't save — storage is full or blocked. Export a backup now.", { error: true, timeout: 9000 });
+        return false;
+      }
+      return true;
+    }
+    function loadSettings() {
+      try { Object.assign(settings, JSON.parse(store.get(KEYS.settings) || "{}")); } catch {}
+      const legacy = store.get(KEYS.legacyTheme);
+      if (legacy && !store.get(KEYS.settings) && (legacy === "light" || legacy === "dark")) settings.theme = legacy;
+      if (!ACCENTS[settings.accent]) settings.accent = "indigo";
+      settings.size = clampInt(settings.size, 14, 22) || 16;
+    }
+    const saveSettings = () => store.set(KEYS.settings, JSON.stringify(settings));
+
+    /* ---------- appearance ---------- */
+    const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    function applyAppearance() {
+      const dark = settings.theme === "dark" || (settings.theme === "auto" && mq && mq.matches);
+      const r = document.documentElement;
+      r.setAttribute("data-theme", dark ? "dark" : "light");
+      const a = ACCENTS[settings.accent];
+      r.style.setProperty("--primary", dark ? a[2] : a[0]);
+      r.style.setProperty("--primary-hover", dark ? a[3] : a[1]);
+      r.style.setProperty("--dream-size", settings.size + "px");
+      r.style.setProperty("--dream-font", settings.font === "serif" ? "var(--font-serif)" : "var(--font-sans)");
+    }
+    if (mq && mq.addEventListener) mq.addEventListener("change", applyAppearance);
+
+    /* ---------- toasts ---------- */
+    function toast(msg, opts = {}) {
+      const el = document.createElement("div");
+      el.className = "toast" + (opts.error ? " error" : "");
+      const span = document.createElement("span"); span.textContent = msg; el.appendChild(span);
+      if (opts.action) {
+        const b = document.createElement("button"); b.textContent = opts.label || "Undo";
+        b.onclick = () => { opts.action(); el.remove(); };
+        el.appendChild(b);
+      }
+      $("toasts").appendChild(el);
+      setTimeout(() => el.remove(), opts.timeout || 3500);
     }
 
-    // UI Logic
-    function render() {
-      updateStats();
-      renderSidebarTags();
-      
-      let filtered = dreams.filter(d => {
-        const matchesSearch = d.body.toLowerCase().includes(searchQuery) || 
-                              (d.title && d.title.toLowerCase().includes(searchQuery)) ||
-                              d.tags.some(t => t.includes(searchQuery));
-        const matchesTag = activeTag ? d.tags.includes(activeTag) : true;
-        return matchesSearch && matchesTag;
+    /* ---------- filtering ---------- */
+    function getFiltered() {
+      const q = state.q.trim().toLowerCase();
+      const list = dreams.filter(d => {
+        if (state.onlyId) return d.id === state.onlyId;
+        if (q) {
+          const hay = [d.title, d.body, d.notes, d.tags.join(" "), d.people.join(" "), d.places.join(" ")].join("\n").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        for (const t of state.tags) if (!d.tags.includes(t)) return false;
+        for (const t of state.types) if (!d[t]) return false;
+        if (state.mood && d.mood !== state.mood) return false;
+        const k = dayKey(d.date);
+        if (state.from && k < state.from) return false;
+        if (state.to && k > state.to) return false;
+        return true;
       });
+      const by = {
+        newest: (a, b) => new Date(b.date) - new Date(a.date),
+        oldest: (a, b) => new Date(a.date) - new Date(b.date),
+        longest: (a, b) => wordCount(b.body) - wordCount(a.body),
+        vivid: (a, b) => b.vividness - a.vividness || new Date(b.date) - new Date(a.date)
+      };
+      return list.sort(by[state.sort] || by.newest);
+    }
+    const hasFilters = () => !!(state.q.trim() || state.tags.size || state.types.size || state.mood || state.from || state.to);
+    function refilter() { state.limit = 30; state.onlyId = null; render(); }
+    function clearFilters() {
+      state.q = ""; state.tags.clear(); state.types.clear(); state.mood = ""; state.from = ""; state.to = "";
+      $("searchInput").value = ""; $("moodFilter").value = ""; $("fromDate").value = ""; $("toDate").value = "";
+      refilter();
+    }
 
-      filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+    function tagCounts(list = dreams) {
+      const m = new Map();
+      list.forEach(d => d.tags.forEach(t => m.set(t, (m.get(t) || 0) + 1)));
+      return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    }
 
-      viewTitle.textContent = activeTag ? `Tag: #${activeTag}` : "All Dreams";
-
-      if (filtered.length === 0) {
-        feed.innerHTML = `
-          <div class="empty-state">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-            <h3>No dreams found</h3>
-            <p>Log a new dream or adjust your filters.</p>
-          </div>
-        `;
-        return;
+    /* ---------- rendering ---------- */
+    function hl(text) {
+      const q = state.q.trim();
+      if (!q) return esc(text);
+      const re = new RegExp(escRe(q), "gi");
+      let out = "", last = 0, m;
+      while ((m = re.exec(text))) {
+        out += esc(text.slice(last, m.index)) + "<mark>" + esc(m[0]) + "</mark>";
+        last = m.index + m[0].length;
+        if (!m[0].length) re.lastIndex++;
       }
+      return out + esc(text.slice(last));
+    }
 
-      feed.innerHTML = filtered.map(d => `
-        <div class="dream-card">
-          <div class="dream-card-header">
-            <div>
-              <div class="dream-card-title">${escapeHTML(d.title || "Untitled Dream")}</div>
-              <div class="dream-card-date">${formatDate(d.date)}</div>
-            </div>
-            <div class="card-actions">
-              <button class="icon-btn" onclick="editDream('${d.id}')" title="Edit">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-              </button>
-              <button class="icon-btn delete" onclick="deleteDream('${d.id}')" title="Delete">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-              </button>
-            </div>
+    const ICON_EDIT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+    const ICON_DEL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+    const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    const stars = n => "★".repeat(n) + "☆".repeat(5 - n);
+
+    function cardHTML(d) {
+      const long = d.body.length > 500 || d.body.split("\n").length > 9;
+      const meta = [];
+      if (d.vividness) meta.push(`<span>Vividness ${stars(d.vividness)}</span>`);
+      if (d.sleep) meta.push(`<span>Sleep ${stars(d.sleep)}</span>`);
+      if (d.hours !== null) meta.push(`<span>${d.hours}h slept</span>`);
+      if (d.people.length) meta.push(`<span>People: ${d.people.map(esc).join(", ")}</span>`);
+      if (d.places.length) meta.push(`<span>Places: ${d.places.map(esc).join(", ")}</span>`);
+      return `
+      <article class="dream-card" id="d-${esc(d.id)}">
+        <div class="dream-card-header">
+          <div>
+            <div class="dream-card-title">${hl(d.title || "Untitled dream")}</div>
+            <div class="dream-card-date">${esc(fmtDate(d.date))} · ${wordCount(d.body)} words</div>
           </div>
-          <div class="dream-card-body">${escapeHTML(d.body)}</div>
-          <div class="dream-card-footer">
-            ${d.lucid ? `<span class="badge badge-lucid">Lucid</span>` : ""}
-            ${d.nightmare ? `<span class="badge badge-nightmare">Nightmare</span>` : ""}
-            ${d.mood ? `<span class="badge badge-mood">${escapeHTML(d.mood)}</span>` : ""}
-            ${d.tags.map(t => `<span class="badge badge-tag" onclick="setFilterTag('${escapeHTML(t)}')">#${escapeHTML(t)}</span>`).join("")}
+          <div class="card-actions">
+            <button class="icon-btn fav ${d.favorite ? "on" : ""}" data-act="fav" data-id="${esc(d.id)}" aria-pressed="${d.favorite}" aria-label="${d.favorite ? "Remove from favorites" : "Add to favorites"}">${d.favorite ? "★" : "☆"}</button>
+            <span class="edit-del">
+              <button class="icon-btn" data-act="edit" data-id="${esc(d.id)}" aria-label="Edit dream">${ICON_EDIT}</button>
+              <button class="icon-btn delete" data-act="delete" data-id="${esc(d.id)}" aria-label="Delete dream">${ICON_DEL}</button>
+            </span>
           </div>
         </div>
-      `).join("");
+        <div class="dream-card-body ${long ? "clamp" : ""}">${hl(d.body)}</div>
+        ${long ? '<button class="link" data-act="expand">Read more</button>' : ""}
+        ${d.notes ? `<div class="notes"><b>Reflection</b>${hl(d.notes)}</div>` : ""}
+        ${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}
+        <div class="dream-card-footer">
+          ${d.lucid ? '<span class="badge badge-lucid">Lucid</span>' : ""}
+          ${d.nightmare ? '<span class="badge badge-nightmare">Nightmare</span>' : ""}
+          ${d.recurring ? '<span class="badge badge-recurring">Recurring</span>' : ""}
+          ${d.mood ? `<span class="badge badge-mood">${esc(d.mood)}</span>` : ""}
+          ${d.tags.map(t => `<button class="badge badge-tag" data-act="toggle-tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}
+        </div>
+      </article>`;
     }
 
-    function updateStats() {
-      document.getElementById("statTotal").textContent = dreams.length;
-      document.getElementById("statLucid").textContent = dreams.filter(d => d.lucid).length;
+    function emptyState(title, text, withBtn) {
+      return `<div class="empty-state">${ICON_MOON}<h3>${esc(title)}</h3><p>${esc(text)}</p>${withBtn ? '<button class="btn btn-primary" data-act="new">Log your first dream</button>' : ""}</div>`;
     }
 
-    function renderSidebarTags() {
-      const allTags = [...new Set(dreams.flatMap(d => d.tags))].sort();
-      const tagSection = document.getElementById("tagFilterSection");
-      const tagList = document.getElementById("sidebarTags");
+    function needsBackup() {
+      if (state.backupDismissed || dreams.length < 3) return false;
+      return !settings.lastExport || Date.now() - settings.lastExport > 14 * 864e5;
+    }
 
-      if (allTags.length === 0) {
-        tagSection.style.display = "none";
+    function renderJournal(list) {
+      let html = "";
+      if (state.onlyId) html += `<div class="banner"><span>Showing one random dream.</span><button class="btn btn-ghost" data-act="show-all">Show all</button></div>`;
+      if (needsBackup()) html += `<div class="banner"><span>${settings.lastExport ? "It's been a while since your last backup." : "You haven't backed up yet."} Browser storage can be wiped — export a copy.</span><span style="display:flex;gap:8px"><button class="btn btn-primary" data-act="export-json" style="padding:6px 12px">Export now</button><button class="btn btn-ghost" data-act="dismiss-backup">Later</button></span></div>`;
+      if (!dreams.length) return html + emptyState("Your journal is empty", "Capture a dream while it's still fresh.", true);
+      if (!list.length) return html + emptyState("No dreams found", "Try adjusting your search or filters.");
+      html += list.slice(0, state.limit).map(cardHTML).join("");
+      if (list.length > state.limit) html += `<button class="btn btn-ghost" data-act="more">Show more (${list.length - state.limit} remaining)</button>`;
+      return html;
+    }
+
+    function renderCalendar(list) {
+      const { y, m } = state.cal;
+      const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+      const counts = {};
+      list.forEach(d => { const k = dayKey(d.date); counts[k] = (counts[k] || 0) + 1; });
+      const today = todayKey();
+      let cells = ["S", "M", "T", "W", "T", "F", "S"].map(x => `<div class="cal-dow">${x}</div>`).join("");
+      for (let i = 0; i < first.getDay(); i++) cells += '<div class="cal-day empty"></div>';
+      for (let d = 1; d <= days; d++) {
+        const k = `${y}-${pad(m + 1)}-${pad(d)}`, c = counts[k] || 0;
+        cells += `<button class="cal-day ${c ? "has" : ""} ${k === today ? "today" : ""} ${k === state.day ? "sel" : ""}" data-act="cal-day" data-day="${k}" aria-label="${k}, ${c} dream${c === 1 ? "" : "s"}">${d}<span class="dots">${"•".repeat(Math.min(c, 3))}</span></button>`;
+      }
+      let html = `<div class="cal-head">
+          <button class="btn btn-ghost" data-act="cal-prev" aria-label="Previous month">‹</button>
+          <h2>${esc(first.toLocaleString(undefined, { month: "long", year: "numeric" }))}</h2>
+          <span style="display:flex;gap:8px"><button class="btn btn-ghost" data-act="cal-today">Today</button><button class="btn btn-ghost" data-act="cal-next" aria-label="Next month">›</button></span>
+        </div><div class="cal-grid">${cells}</div>`;
+      if (state.day) {
+        const dayList = list.filter(d => dayKey(d.date) === state.day);
+        html += `<div class="banner"><span><b>${esc(keyToDate(state.day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</b> — ${dayList.length} dream${dayList.length === 1 ? "" : "s"}</span><span style="display:flex;gap:8px"><button class="btn btn-primary" data-act="new-on-day" style="padding:6px 12px">+ Log for this day</button><button class="btn btn-ghost" data-act="clear-day">Clear</button></span></div>`;
+        html += dayList.map(cardHTML).join("");
+      }
+      return html;
+    }
+
+    function streaks(list) {
+      const days = [...new Set(list.map(d => dayKey(d.date)))].sort();
+      let longest = 0, run = 0, prev = null;
+      days.forEach(k => { run = prev && addDays(prev, 1) === k ? run + 1 : 1; longest = Math.max(longest, run); prev = k; });
+      const set = new Set(days);
+      let cur = 0, c = todayKey();
+      if (!set.has(c)) c = addDays(c, -1);
+      while (set.has(c)) { cur++; c = addDays(c, -1); }
+      return { cur, longest };
+    }
+
+    function barList(items, emptyText) {
+      if (!items.length) return `<p class="hint">${esc(emptyText)}</p>`;
+      const max = Math.max(...items.map(i => i[1]));
+      return items.map(([l, n]) => `<div class="bar-row"><span title="${esc(l)}">${esc(l)}</span><div class="track"><i style="width:${(n / max) * 100}%"></i></div><span class="n">${n}</span></div>`).join("");
+    }
+    const countBy = (list, fn) => {
+      const m = new Map();
+      list.forEach(d => (Array.isArray(fn(d)) ? fn(d) : [fn(d)]).forEach(v => v && m.set(v, (m.get(v) || 0) + 1)));
+      return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0]));
+    };
+
+    function heatmap(list) {
+      const counts = {};
+      list.forEach(d => { const k = dayKey(d.date); counts[k] = (counts[k] || 0) + 1; });
+      const t = new Date(); t.setHours(0, 0, 0, 0);
+      const start = new Date(t.getFullYear(), t.getMonth(), t.getDate() - t.getDay() - 11 * 7);
+      let cells = "";
+      for (let i = 0; i < 84; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        if (d > t) { cells += '<i class="hc blank"></i>'; continue; }
+        const k = dayKey(d), c = counts[k] || 0;
+        cells += `<i class="hc lv${Math.min(c, 3)}" title="${k}: ${c} dream${c === 1 ? "" : "s"}"></i>`;
+      }
+      return `<div class="heat" aria-label="Last 12 weeks activity">${cells}</div>`;
+    }
+
+    function renderInsights(list) {
+      if (!list.length) return emptyState("Nothing to analyze yet", dreams.length ? "No dreams match the current filters." : "Log a few dreams and patterns will show up here.", !dreams.length);
+      const total = list.length, totalWords = list.reduce((s, d) => s + wordCount(d.body), 0);
+      const pct = n => Math.round((n / total) * 100) + "%";
+      const lucid = list.filter(d => d.lucid).length, night = list.filter(d => d.nightmare).length, rec = list.filter(d => d.recurring).length;
+      const vivs = list.filter(d => d.vividness), avgViv = vivs.length ? (vivs.reduce((s, d) => s + d.vividness, 0) / vivs.length).toFixed(1) : "—";
+      const hrs = list.filter(d => d.hours !== null), avgHrs = hrs.length ? (hrs.reduce((s, d) => s + d.hours, 0) / hrs.length).toFixed(1) + "h" : "—";
+      const { cur, longest } = streaks(list);
+      const cards = [
+        [total, "Dreams"], [lucid + " · " + pct(lucid), "Lucid"], [night + " · " + pct(night), "Nightmares"], [rec, "Recurring"],
+        [Math.round(totalWords / total), "Avg words"], [totalWords.toLocaleString(), "Total words"],
+        [cur + (cur === 1 ? " day" : " days"), "Current streak"], [longest + (longest === 1 ? " day" : " days"), "Longest streak"],
+        [avgViv, "Avg vividness"], [avgHrs, "Avg sleep"]
+      ].map(([v, l]) => `<div class="stat-box"><div class="stat-val">${esc(v)}</div><div class="stat-lbl">${l}</div></div>`).join("");
+
+      const months = [];
+      for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push({ y: d.getFullYear(), m: d.getMonth(), n: 0, label: d.toLocaleString(undefined, { month: "short" }) }); }
+      list.forEach(d => { const x = new Date(d.date); const mm = months.find(a => a.y === x.getFullYear() && a.m === x.getMonth()); if (mm) mm.n++; });
+      const mmax = Math.max(1, ...months.map(a => a.n));
+      const monthly = `<div class="mbars">${months.map(a => `<div class="mcol" title="${a.label} ${a.y}: ${a.n}"><div class="mtrack"><i style="height:${(a.n / mmax) * 100}%"></i></div><span>${a.label[0]}</span></div>`).join("")}</div>`;
+
+      const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((l, i) => [l, list.filter(d => new Date(d.date).getDay() === i).length]);
+      const moodItems = countBy(list, d => d.mood);
+      const wordDocs = new Map();
+      list.forEach(d => { new Set((d.title + " " + d.body).toLowerCase().match(/[a-z]{4,}/g) || []).forEach(w => { if (!STOP.has(w)) wordDocs.set(w, (wordDocs.get(w) || 0) + 1); }); });
+      const signs = [...wordDocs.entries()].filter(e => e[1] >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 24);
+
+      return `
+        <div class="stat-cards">${cards}</div>
+        <div class="panel-grid">
+          <div class="panel"><h3>Dreams per month</h3>${monthly}</div>
+          <div class="panel"><h3>Last 12 weeks</h3>${heatmap(list)}</div>
+          <div class="panel"><h3>Moods</h3>${barList(moodItems, "No moods recorded yet.")}</div>
+          <div class="panel"><h3>Day of week</h3>${barList(dow, "")}</div>
+          <div class="panel"><h3>Top tags</h3>${barList(countBy(list, d => d.tags).slice(0, 8), "No tags yet.")}</div>
+          <div class="panel"><h3>People</h3>${barList(countBy(list, d => d.people).slice(0, 8), "No people recorded yet.")}</div>
+          <div class="panel"><h3>Places</h3>${barList(countBy(list, d => d.places).slice(0, 8), "No places recorded yet.")}</div>
+          <div class="panel"><h3>Possible dream signs</h3>
+            ${signs.length ? `<div class="word-cloud">${signs.map(([w, n]) => `<button data-act="search-word" data-word="${esc(w)}">${esc(w)}<small>${n}</small></button>`).join("")}</div><p class="hint">Words that appear in 2+ dreams. Click to search. Recurring signs are great reality-check triggers for lucid dreaming.</p>` : '<p class="hint">Words that recur across dreams will appear here.</p>'}
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      const list = getFiltered();
+      const titles = { journal: "All Dreams", calendar: "Calendar", insights: "Insights" };
+      $("viewTitle").textContent = state.view === "journal" && hasFilters() ? "Filtered Dreams" : titles[state.view];
+      $("viewSub").textContent = `${list.length}${list.length !== dreams.length ? " of " + dreams.length : ""} dream${dreams.length === 1 ? "" : "s"}${state.view === "insights" && hasFilters() ? " · insights reflect current filters" : ""}`;
+      document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-current", b.dataset.view === state.view ? "page" : "false"));
+      document.querySelectorAll("#typeChips .chip").forEach(b => b.setAttribute("aria-pressed", state.types.has(b.dataset.type)));
+      $("clearFilters").hidden = !hasFilters();
+      $("lockBtn").hidden = !settings.pin;
+
+      const tc = tagCounts();
+      $("tagFilterSection").hidden = !tc.length;
+      $("sidebarTags").innerHTML = tc.slice(0, 50).map(([t, n]) => `<button class="tag-btn ${state.tags.has(t) ? "active" : ""}" data-act="toggle-tag" data-tag="${esc(t)}">#${esc(t)}<small>${n}</small></button>`).join("");
+
+      $("content").innerHTML = state.view === "journal" ? renderJournal(list) : state.view === "calendar" ? renderCalendar(list) : renderInsights(list);
+    }
+
+    /* ---------- modals ---------- */
+    const modalStack = [];
+    function openModal(id) {
+      const el = $(id);
+      el.classList.add("active"); el.setAttribute("aria-hidden", "false");
+      modalStack.push({ id, opener: document.activeElement });
+    }
+    function closeModal(id) {
+      const el = $(id);
+      el.classList.remove("active"); el.setAttribute("aria-hidden", "true");
+      const i = modalStack.map(m => m.id).lastIndexOf(id);
+      if (i >= 0) { const [m] = modalStack.splice(i, 1); if (m.opener && m.opener.focus) try { m.opener.focus(); } catch {} }
+    }
+
+    /* ----- editor ----- */
+    const formSnapshot = () => JSON.stringify([$("dreamTitle").value, $("dreamDate").value, $("dreamBody").value, $("dreamNotes").value, $("dreamMood").value, $("dreamHours").value, $("dreamTags").value, $("dreamPeople").value, $("dreamPlaces").value, form.vivid, form.sleep, $("dreamLucid").checked, $("dreamNightmare").checked, $("dreamRecurring").checked, $("dreamFavorite").checked]);
+
+    function renderStars(which) {
+      const el = $(which === "vivid" ? "vividStars" : "sleepStars");
+      el.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="${form[which] >= n ? "on" : ""}" data-act="rate" data-which="${which}" data-n="${n}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`).join("");
+    }
+    function renderTagSuggest() {
+      const used = new Set(cleanList($("dreamTags").value, true));
+      const sugg = tagCounts().map(e => e[0]).filter(t => !used.has(t)).slice(0, 10);
+      $("tagSuggest").innerHTML = sugg.map(t => `<button type="button" data-act="add-tag" data-tag="${esc(t)}">+ ${esc(t)}</button>`).join("");
+    }
+    function updateWordCount() { const n = wordCount($("dreamBody").value); $("wordCount").textContent = `${n} word${n === 1 ? "" : "s"}`; }
+    function shufflePrompt() { $("promptLine").textContent = PROMPTS[Math.floor(Math.random() * PROMPTS.length)]; }
+
+    function openEditor(id, presetDate) {
+      stopDictation();
+      const d = id ? dreams.find(x => x.id === id) : null;
+      $("modalTitle").textContent = d ? "Edit Dream" : "Log a Dream";
+      $("promptWrap").hidden = !!d; $("draftNote").hidden = true;
+      if (!d) shufflePrompt();
+      const src = d || { id: "", title: "", body: "", notes: "", date: presetDate || new Date().toISOString(), mood: "", tags: [], people: [], places: [], lucid: false, nightmare: false, recurring: false, favorite: false, vividness: 0, sleep: 0, hours: null };
+      let draft = null;
+      if (!d && !presetDate) { try { draft = JSON.parse(store.get(KEYS.draft) || "null"); } catch {} }
+      if (draft && !String(draft.body || "").trim()) draft = null;
+      $("dreamId").value = src.id;
+      $("dreamTitle").value = draft ? draft.title || "" : src.title;
+      $("dreamDate").value = toLocalInput(src.date);
+      $("dreamBody").value = draft ? draft.body : src.body;
+      $("dreamNotes").value = draft ? draft.notes || "" : src.notes;
+      $("dreamMood").value = draft ? draft.mood || "" : src.mood;
+      $("dreamHours").value = src.hours === null ? "" : src.hours;
+      $("dreamTags").value = draft ? draft.tags || "" : src.tags.join(", ");
+      $("dreamPeople").value = draft ? draft.people || "" : src.people.join(", ");
+      $("dreamPlaces").value = draft ? draft.places || "" : src.places.join(", ");
+      $("dreamLucid").checked = src.lucid; $("dreamNightmare").checked = src.nightmare;
+      $("dreamRecurring").checked = src.recurring; $("dreamFavorite").checked = src.favorite;
+      form = { vivid: src.vividness, sleep: src.sleep };
+      renderStars("vivid"); renderStars("sleep"); renderTagSuggest(); updateWordCount();
+      if (draft) $("draftNote").hidden = false;
+      editorSnapshot = d ? formSnapshot() : "";
+      openModal("editorModal");
+      setTimeout(() => $("dreamBody").focus(), 50);
+    }
+
+    function editorDirty() {
+      if (!$("dreamId").value) return false; // new entries are protected by the autosaved draft
+      return formSnapshot() !== editorSnapshot;
+    }
+    function closeEditor(force) {
+      if (!force && editorDirty() && !confirm("Discard your changes to this entry?")) return;
+      stopDictation(); closeModal("editorModal");
+    }
+
+    let draftTimer = null;
+    function queueDraft() {
+      if ($("dreamId").value) return;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        if (!$("dreamBody").value.trim() && !$("dreamNotes").value.trim()) { store.del(KEYS.draft); return; }
+        store.set(KEYS.draft, JSON.stringify({ title: $("dreamTitle").value, body: $("dreamBody").value, notes: $("dreamNotes").value, mood: $("dreamMood").value, tags: $("dreamTags").value, people: $("dreamPeople").value, places: $("dreamPlaces").value }));
+      }, 400);
+    }
+
+    function saveEditor() {
+      const body = $("dreamBody").value.trim();
+      if (!body) { toast("Write something in the dream first.", { error: true }); $("dreamBody").focus(); return; }
+      const id = $("dreamId").value;
+      const dt = new Date($("dreamDate").value);
+      const hours = $("dreamHours").value;
+      const data = normalize({
+        id: id || uid(), title: $("dreamTitle").value.trim(), body, notes: $("dreamNotes").value.trim(),
+        date: isNaN(dt) ? new Date().toISOString() : dt.toISOString(), mood: $("dreamMood").value,
+        tags: $("dreamTags").value, people: $("dreamPeople").value, places: $("dreamPlaces").value,
+        lucid: $("dreamLucid").checked, nightmare: $("dreamNightmare").checked, recurring: $("dreamRecurring").checked, favorite: $("dreamFavorite").checked,
+        vividness: form.vivid, sleep: form.sleep, hours: hours === "" ? null : hours
+      });
+      if (id) { const i = dreams.findIndex(d => d.id === id); if (i >= 0) dreams[i] = data; else dreams.push(data); }
+      else dreams.push(data);
+      clearTimeout(draftTimer); store.del(KEYS.draft);
+      if (saveData()) toast(id ? "Changes saved." : "Dream saved.");
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      closeEditor(true);
+      render();
+    }
+
+    /* ----- dictation ----- */
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null;
+    function setDictateUI(on) { const b = $("dictateBtn"); b.textContent = on ? "■ Stop dictating" : "🎤 Dictate"; b.classList.toggle("rec", on); }
+    function stopDictation() { if (rec) { try { rec.stop(); } catch {} rec = null; setDictateUI(false); } }
+    function toggleDictation() {
+      if (!SR) return;
+      if (rec) { stopDictation(); return; }
+      rec = new SR(); rec.lang = navigator.language || "en-US"; rec.continuous = true; rec.interimResults = false;
+      rec.onresult = e => {
+        const ta = $("dreamBody");
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? " " : "") + e.results[i][0].transcript.trim();
+        }
+        updateWordCount(); queueDraft();
+      };
+      rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") toast("Dictation error: " + ev.error, { error: true }); stopDictation(); };
+      rec.onend = () => { rec = null; setDictateUI(false); };
+      try { rec.start(); setDictateUI(true); } catch { rec = null; }
+    }
+
+    /* ---------- actions on dreams ---------- */
+    function deleteDream(id) {
+      const i = dreams.findIndex(d => d.id === id);
+      if (i < 0) return;
+      const [d] = dreams.splice(i, 1);
+      lastDeleted = { d, i };
+      for (const t of [...state.tags]) if (!dreams.some(x => x.tags.includes(t))) state.tags.delete(t);
+      saveData(); render();
+      toast("Dream deleted.", { label: "Undo", timeout: 6000, action: () => {
+        if (!lastDeleted) return;
+        dreams.splice(Math.min(lastDeleted.i, dreams.length), 0, lastDeleted.d);
+        lastDeleted = null; saveData(); render();
+      } });
+    }
+
+    /* ---------- export / import ---------- */
+    function download(name, text, type) {
+      const blob = new Blob([text], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    const stamp = () => new Date().toISOString().slice(0, 10);
+    function markExported() { settings.lastExport = Date.now(); saveSettings(); }
+    function sortedAll() { return [...dreams].sort((a, b) => new Date(b.date) - new Date(a.date)); }
+
+    function exportJSON() {
+      download(`oneiro_backup_${stamp()}.json`, JSON.stringify({ app: "oneiro", version: 3, exported: new Date().toISOString(), dreams: sortedAll() }, null, 2), "application/json");
+      markExported(); toast("Backup downloaded."); if (state.view) render();
+    }
+    function exportMarkdown() {
+      const md = sortedAll().map(d => {
+        const bits = [];
+        if (d.lucid) bits.push("lucid"); if (d.nightmare) bits.push("nightmare"); if (d.recurring) bits.push("recurring");
+        if (d.mood) bits.push("mood: " + d.mood);
+        if (d.tags.length) bits.push(d.tags.map(t => "#" + t).join(" "));
+        let s = `## ${d.title || "Untitled dream"}\n*${fmtDate(d.date)}*${d.favorite ? " ★" : ""}\n\n`;
+        if (bits.length) s += `_${bits.join(" · ")}_\n\n`;
+        s += d.body + "\n";
+        if (d.notes) s += `\n**Reflection:** ${d.notes}\n`;
+        if (d.people.length) s += `\n**People:** ${d.people.join(", ")}\n`;
+        if (d.places.length) s += `\n**Places:** ${d.places.join(", ")}\n`;
+        return s;
+      }).join("\n---\n\n");
+      download(`oneiro_journal_${stamp()}.md`, `# Dream Journal\n\n${md}`, "text/markdown");
+      markExported(); toast("Markdown downloaded.");
+    }
+    function exportCSV() {
+      const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+      const head = ["date", "title", "body", "reflection", "mood", "tags", "people", "places", "lucid", "nightmare", "recurring", "favorite", "vividness", "sleep_quality", "hours_slept"];
+      const rows = sortedAll().map(d => [d.date, d.title, d.body, d.notes, d.mood, d.tags.join("; "), d.people.join("; "), d.places.join("; "), d.lucid, d.nightmare, d.recurring, d.favorite, d.vividness || "", d.sleep || "", d.hours ?? ""].map(cell).join(","));
+      download(`oneiro_${stamp()}.csv`, "\ufeff" + [head.join(","), ...rows].join("\r\n"), "text/csv");
+      markExported(); toast("CSV downloaded.");
+    }
+    function handleImport(text) {
+      let data;
+      try { data = JSON.parse(text); } catch { toast("That file isn't valid JSON.", { error: true }); return; }
+      if (data && !Array.isArray(data) && Array.isArray(data.dreams)) data = data.dreams;
+      if (!Array.isArray(data)) { toast("Unrecognized file format.", { error: true }); return; }
+      const clean = data.map(normalize).filter(Boolean);
+      const skipped = data.length - clean.length;
+      if (importMode === "replace") {
+        if (!confirm(`Replace all ${dreams.length} current entries with ${clean.length} imported ones? This can't be undone.`)) return;
+        const ids = new Set(); dreams = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
+        toast(`Replaced with ${dreams.length} dreams.`);
+      } else {
+        const ids = new Set(dreams.map(d => d.id));
+        const fresh = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
+        dreams = dreams.concat(fresh);
+        toast(`Imported ${fresh.length} new dream${fresh.length === 1 ? "" : "s"}${skipped ? `, skipped ${skipped} invalid` : ""}.`);
+      }
+      saveData(); render(); if ($("settingsModal").classList.contains("active")) renderSettings();
+    }
+
+    /* ---------- app lock ---------- */
+    async function sha(str) {
+      const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+    function showLock() {
+      $("lock").hidden = false; document.body.classList.add("locked");
+      $("lockInput").value = ""; $("lockErr").textContent = "";
+      modalStack.slice().forEach(m => closeModal(m.id));
+      setTimeout(() => $("lockInput").focus(), 50);
+    }
+    $("lockForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      try {
+        if (await sha(settings.salt + $("lockInput").value) === settings.pin) {
+          $("lock").hidden = true; document.body.classList.remove("locked");
+        } else { $("lockErr").textContent = "Incorrect PIN."; $("lockInput").select(); }
+      } catch { $("lockErr").textContent = "Couldn't verify PIN in this browser."; }
+    });
+    async function setPin() {
+      const v = $("pinNew").value;
+      if (v.length < 4) { toast("Use at least 4 characters.", { error: true }); return; }
+      if (!(window.crypto && crypto.subtle)) { toast("App lock needs a secure (https) context.", { error: true }); return; }
+      settings.salt = uid(); settings.pin = await sha(settings.salt + v);
+      saveSettings(); toast("App lock enabled."); renderSettings(); render();
+    }
+
+    /* ---------- settings modal ---------- */
+    function renderSettings() {
+      const s = settings, tags = tagCounts();
+      $("settingsBody").innerHTML = `
+      <section class="set-sec"><h4>Appearance</h4>
+        <div class="row"><span>Theme</span><div class="seg">${["auto", "light", "dark"].map(t => `<button class="${s.theme === t ? "on" : ""}" data-act="set-theme" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
+        <div class="row"><span>Accent</span><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="${s.accent === k ? "on" : ""}" style="background:${ACCENTS[k][0]}" data-act="set-accent" data-v="${k}" aria-label="${k}"></button>`).join("")}</div></div>
+        <div class="row"><span>Dream text font</span><div class="seg">${["serif", "sans"].map(t => `<button class="${s.font === t ? "on" : ""}" data-act="set-font" data-v="${t}">${t === "serif" ? "Serif" : "Sans"}</button>`).join("")}</div></div>
+        <div class="row"><span>Dream text size</span><input type="range" id="setSize" min="14" max="22" value="${s.size}" aria-label="Text size" /></div>
+      </section>
+      <section class="set-sec"><h4>Privacy</h4>
+        ${s.pin
+          ? `<div class="row"><span>App lock is on</span><span class="btn-row"><button class="btn btn-ghost" data-act="lock">Lock now</button><button class="btn btn-danger" data-act="remove-pin">Remove</button></span></div>`
+          : `<div class="row"><input type="password" id="pinNew" class="form-input" style="flex:1" placeholder="Choose a PIN (4+ characters)" autocomplete="new-password" /><button class="btn btn-ghost" data-act="set-pin">Enable lock</button></div>`}
+        <p class="hint" style="font-size:12px;color:var(--text-muted)">This hides the journal on screen. It does <b>not</b> encrypt your data, and a forgotten PIN can only be reset by clearing site data (which erases your dreams) — keep a backup.</p>
+      </section>
+      <section class="set-sec"><h4>Manage tags</h4>
+        ${tags.length ? `<div class="tag-mgr">${tags.map(([t, n]) => `<div class="t"><span>#${esc(t)} <small style="color:var(--text-muted)">${n}</small></span><button class="small-btn" data-act="rename-tag" data-tag="${esc(t)}">Rename / merge</button><button class="small-btn" style="color:var(--danger)" data-act="delete-tag" data-tag="${esc(t)}">Delete</button></div>`).join("")}</div>` : '<p style="font-size:13px;color:var(--text-muted)">No tags yet.</p>'}
+      </section>
+      <section class="set-sec"><h4>Export &amp; import</h4>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-act="export-json">Backup (JSON)</button>
+          <button class="btn btn-ghost" data-act="export-md">Markdown</button>
+          <button class="btn btn-ghost" data-act="export-csv">CSV</button>
+          <button class="btn btn-ghost" data-act="print">Print / PDF</button>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn btn-ghost" data-act="import" data-mode="merge">Import &amp; merge</button>
+          <button class="btn btn-ghost" data-act="import" data-mode="replace">Import &amp; replace</button>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:10px">${s.lastExport ? "Last backup: " + new Date(s.lastExport).toLocaleString() : "No backup made yet."} · Print exports the entries currently shown in the Journal view.</p>
+      </section>
+      <section class="set-sec"><h4>Danger zone</h4>
+        <button class="btn btn-danger" data-act="wipe">Delete all dreams</button>
+      </section>`;
+    }
+
+    /* ---------- event delegation ---------- */
+    function setView(v) { state.view = v; state.onlyId = null; document.body.classList.remove("nav-open"); render(); $("content").scrollIntoView({ block: "start" }); document.querySelector(".main").scrollTop = 0; }
+
+    document.addEventListener("click", e => {
+      const el = e.target.closest("[data-act]");
+      if (!el) { if (e.target.classList && e.target.classList.contains("modal-overlay") && e.target.id !== "editorModal") closeModal(e.target.id); return; }
+      const a = el.dataset.act, id = el.dataset.id;
+      switch (a) {
+        case "new": document.body.classList.remove("nav-open"); openEditor(null); break;
+        case "new-on-day": { const d = keyToDate(state.day); d.setHours(8, 0, 0, 0); openEditor(null, d.toISOString()); break; }
+        case "edit": openEditor(id); break;
+        case "delete": if (confirm("Delete this dream? You can undo right after.")) deleteDream(id); break;
+        case "fav": { const d = dreams.find(x => x.id === id); if (d) { d.favorite = !d.favorite; saveData(); render(); } break; }
+        case "expand": { const card = el.closest(".dream-card"), body = card.querySelector(".dream-card-body"); const c = body.classList.toggle("clamp"); el.textContent = c ? "Read more" : "Show less"; break; }
+        case "toggle-tag": { const t = el.dataset.tag; state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t); if (state.view === "insights" || state.view === "calendar") {} refilter(); break; }
+        case "toggle-type": { const t = el.dataset.type; state.types.has(t) ? state.types.delete(t) : state.types.add(t); refilter(); break; }
+        case "clear-filters": clearFilters(); break;
+        case "view": setView(el.dataset.view); break;
+        case "open-nav": document.body.classList.add("nav-open"); break;
+        case "close-nav": document.body.classList.remove("nav-open"); break;
+        case "more": state.limit += 30; render(); break;
+        case "show-all": state.onlyId = null; render(); break;
+        case "dismiss-backup": state.backupDismissed = true; render(); break;
+        case "random": {
+          if (!dreams.length) { toast("Nothing to pick from yet."); break; }
+          state.view = "journal"; state.onlyId = dreams[Math.floor(Math.random() * dreams.length)].id;
+          document.body.classList.remove("nav-open"); render(); break;
+        }
+        case "search-word": state.q = el.dataset.word; $("searchInput").value = state.q; state.view = "journal"; refilter(); break;
+        case "cal-prev": { state.cal.m--; if (state.cal.m < 0) { state.cal.m = 11; state.cal.y--; } render(); break; }
+        case "cal-next": { state.cal.m++; if (state.cal.m > 11) { state.cal.m = 0; state.cal.y++; } render(); break; }
+        case "cal-today": { const t = new Date(); state.cal = { y: t.getFullYear(), m: t.getMonth() }; state.day = todayKey(); render(); break; }
+        case "cal-day": state.day = state.day === el.dataset.day ? null : el.dataset.day; render(); break;
+        case "clear-day": state.day = null; render(); break;
+        // editor
+        case "save": saveEditor(); break;
+        case "close-editor": closeEditor(false); break;
+        case "close-modal": closeModal(el.dataset.modal); break;
+        case "shuffle-prompt": shufflePrompt(); break;
+        case "discard-draft": store.del(KEYS.draft); ["dreamTitle", "dreamBody", "dreamNotes", "dreamTags", "dreamPeople", "dreamPlaces"].forEach(i => $(i).value = ""); $("dreamMood").value = ""; $("draftNote").hidden = true; updateWordCount(); renderTagSuggest(); break;
+        case "rate": { const w = el.dataset.which, n = Number(el.dataset.n); form[w] = form[w] === n ? 0 : n; renderStars(w); break; }
+        case "add-tag": { const inp = $("dreamTags"); inp.value = (inp.value.trim().replace(/,\s*$/, "") + (inp.value.trim() ? ", " : "") + el.dataset.tag); renderTagSuggest(); queueDraft(); break; }
+        case "dictate": toggleDictation(); break;
+        // settings & misc
+        case "settings": document.body.classList.remove("nav-open"); renderSettings(); openModal("settingsModal"); break;
+        case "help": openModal("helpModal"); break;
+        case "lock": showLock(); break;
+        case "set-theme": settings.theme = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
+        case "set-accent": settings.accent = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
+        case "set-font": settings.font = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
+        case "set-pin": setPin(); break;
+        case "remove-pin": if (confirm("Remove the app lock?")) { settings.pin = null; settings.salt = null; saveSettings(); renderSettings(); render(); } break;
+        case "rename-tag": {
+          const old = el.dataset.tag, nu = (prompt(`Rename #${old} to (existing tag names will merge):`, old) || "").trim().toLowerCase().replace(/^#/, "").slice(0, 40);
+          if (!nu || nu === old) break;
+          dreams.forEach(d => { if (d.tags.includes(old)) d.tags = [...new Set(d.tags.map(t => t === old ? nu : t))]; });
+          if (state.tags.delete(old)) state.tags.add(nu);
+          saveData(); render(); renderSettings(); toast("Tag updated."); break;
+        }
+        case "delete-tag": {
+          const t = el.dataset.tag;
+          if (!confirm(`Remove #${t} from all dreams? The dreams themselves stay.`)) break;
+          dreams.forEach(d => { d.tags = d.tags.filter(x => x !== t); }); state.tags.delete(t);
+          saveData(); render(); renderSettings(); toast("Tag removed."); break;
+        }
+        case "export-json": exportJSON(); if ($("settingsModal").classList.contains("active")) renderSettings(); break;
+        case "export-md": exportMarkdown(); renderSettings(); break;
+        case "export-csv": exportCSV(); renderSettings(); break;
+        case "print": closeModal("settingsModal"); state.view = "journal"; render(); setTimeout(() => window.print(), 150); break;
+        case "import": importMode = el.dataset.mode; $("importFile").click(); break;
+        case "wipe":
+          if (dreams.length && confirm(`Permanently delete all ${dreams.length} dreams? Export a backup first if unsure.`) && prompt('Type DELETE to confirm.') === "DELETE") {
+            dreams = []; store.del(KEYS.draft); saveData(); clearFilters(); renderSettings(); toast("All dreams deleted.");
+          }
+          break;
+      }
+    });
+
+    $("importFile").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = ev => handleImport(String(ev.target.result)); r.readAsText(f); e.target.value = "";
+    });
+    $("settingsBody").addEventListener("input", e => {
+      if (e.target.id === "setSize") { settings.size = Number(e.target.value); saveSettings(); applyAppearance(); }
+    });
+
+    // sidebar filters
+    $("searchInput").addEventListener("input", e => { state.q = e.target.value; refilter(); });
+    $("moodFilter").addEventListener("change", e => { state.mood = e.target.value; refilter(); });
+    $("fromDate").addEventListener("change", e => { state.from = e.target.value; refilter(); });
+    $("toDate").addEventListener("change", e => { state.to = e.target.value; refilter(); });
+    $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; refilter(); });
+
+    // editor inputs
+    ["dreamTitle", "dreamBody", "dreamNotes", "dreamTags", "dreamPeople", "dreamPlaces", "dreamMood"].forEach(i => $(i).addEventListener("input", () => { queueDraft(); if (i === "dreamBody") updateWordCount(); if (i === "dreamTags") renderTagSuggest(); }));
+    $("dreamMood").addEventListener("change", queueDraft);
+
+    // keyboard
+    document.addEventListener("keydown", e => {
+      if (!$("lock").hidden) return;
+      if (e.key === "Escape") {
+        if (modalStack.length) { const top = modalStack[modalStack.length - 1].id; top === "editorModal" ? closeEditor(false) : closeModal(top); }
+        else document.body.classList.remove("nav-open");
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && $("editorModal").classList.contains("active")) { e.preventDefault(); saveEditor(); return; }
+      const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (typing || modalStack.length || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "n") { e.preventDefault(); openEditor(null); }
+      else if (k === "/") { e.preventDefault(); document.body.classList.add("nav-open"); $("searchInput").focus(); }
+      else if (k === "1") setView("journal");
+      else if (k === "2") setView("calendar");
+      else if (k === "3") setView("insights");
+      else if (k === "r") document.querySelector('[data-act="random"]').click();
+      else if (e.key === "?") openModal("helpModal");
+    });
 
-      tagSection.style.display = "block";
-      tagList.innerHTML = allTags.map(t => `
-        <button class="tag-btn ${activeTag === t ? 'active' : ''}" onclick="setFilterTag('${escapeHTML(t)}')">#${escapeHTML(t)}</button>
-      `).join("");
+    window.addEventListener("beforeunload", e => {
+      if ($("editorModal").classList.contains("active") && $("dreamId").value && editorDirty()) { e.preventDefault(); e.returnValue = ""; }
+    });
 
-      if (activeTag) {
-        tagList.innerHTML += `<button class="tag-btn" onclick="setFilterTag(null)" style="background:var(--danger); color:white; border-color:var(--danger)">Clear Filter</button>`;
-      }
-    }
-
-    window.setFilterTag = (tag) => {
-      activeTag = activeTag === tag ? null : tag;
+    /* ---------- init ---------- */
+    function init() {
+      loadSettings(); applyAppearance(); loadData();
+      $("moodFilter").innerHTML = '<option value="">All moods</option>' + MOODS.map(m => `<option>${m}</option>`).join("");
+      $("dreamMood").innerHTML = '<option value="">Select mood…</option>' + MOODS.map(m => `<option>${m}</option>`).join("");
+      if (SR) $("dictateBtn").hidden = false;
       render();
-    };
-
-    // Modal Logic
-    function openModal(isEdit = false) {
-      document.getElementById("modalTitle").textContent = isEdit ? "Edit Dream" : "Log a Dream";
-      modal.classList.add("active");
-      if (!isEdit) {
-        document.getElementById("dreamId").value = "";
-        document.getElementById("dreamTitle").value = "";
-        document.getElementById("dreamBody").value = "";
-        document.getElementById("dreamMood").value = "";
-        document.getElementById("dreamTags").value = "";
-        document.getElementById("dreamLucid").checked = false;
-        document.getElementById("dreamNightmare").checked = false;
-        updateToggles();
-      }
+      if (settings.pin) showLock();
     }
-
-    function closeModal() {
-      modal.classList.remove("active");
-    }
-
-    document.getElementById("newDreamBtn").addEventListener("click", () => openModal(false));
-    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
-    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
-
-    // Toggle Logic
-    function updateToggles() {
-      document.getElementById("lblLucid").classList.toggle("active", document.getElementById("dreamLucid").checked);
-      document.getElementById("lblNightmare").classList.toggle("active", document.getElementById("dreamNightmare").checked);
-    }
-    document.getElementById("dreamLucid").addEventListener("change", updateToggles);
-    document.getElementById("dreamNightmare").addEventListener("change", updateToggles);
-
-    // CRUD Logic
-    document.getElementById("saveDreamBtn").addEventListener("click", () => {
-      const id = document.getElementById("dreamId").value;
-      const title = document.getElementById("dreamTitle").value.trim();
-      const body = document.getElementById("dreamBody").value.trim();
-      if (!body) return alert("Please write something in the dream content.");
-
-      const tagsRaw = document.getElementById("dreamTags").value;
-      const tags = [...new Set(tagsRaw.split(",").map(t => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean))];
-
-      const dreamData = {
-        id: id || crypto.randomUUID(),
-        title,
-        body,
-        mood: document.getElementById("dreamMood").value,
-        tags,
-        lucid: document.getElementById("dreamLucid").checked,
-        nightmare: document.getElementById("dreamNightmare").checked,
-        date: new Date().toISOString()
-      };
-
-      if (id) {
-        const index = dreams.findIndex(d => d.id === id);
-        dreamData.date = dreams[index].date; // preserve original date
-        dreams[index] = dreamData;
-      } else {
-        dreams.push(dreamData);
-      }
-
-      saveData();
-      render();
-      closeModal();
-    });
-
-    window.deleteDream = (id) => {
-      if (confirm("Are you sure you want to delete this dream?")) {
-        dreams = dreams.filter(d => d.id !== id);
-        if (activeTag && !dreams.some(d => d.tags.includes(activeTag))) activeTag = null;
-        saveData();
-        render();
-      }
-    };
-
-    window.editDream = (id) => {
-      const d = dreams.find(x => x.id === id);
-      if (!d) return;
-      document.getElementById("dreamId").value = d.id;
-      document.getElementById("dreamTitle").value = d.title || "";
-      document.getElementById("dreamBody").value = d.body;
-      document.getElementById("dreamMood").value = d.mood || "";
-      document.getElementById("dreamTags").value = d.tags.join(", ");
-      document.getElementById("dreamLucid").checked = d.lucid;
-      document.getElementById("dreamNightmare").checked = d.nightmare;
-      updateToggles();
-      openModal(true);
-    };
-
-    // Search
-    document.getElementById("searchInput").addEventListener("input", (e) => {
-      searchQuery = e.target.value.toLowerCase();
-      render();
-    });
-
-    // Import / Export
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(dreams, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `oneiro_backup_${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById("importFile").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const imported = JSON.parse(event.target.result);
-          if (Array.isArray(imported)) {
-            // Merge and avoid ID duplicates
-            const existingIds = new Set(dreams.map(d => d.id));
-            const newDreams = imported.filter(d => !existingIds.has(d.id));
-            dreams = [...dreams, ...newDreams];
-            saveData();
-            render();
-            alert(`Successfully imported ${newDreams.length} dreams.`);
-          }
-        } catch (err) {
-          alert("Invalid JSON file.");
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = ""; // reset
-    });
-
-    // Utils
-    function escapeHTML(str = "") {
-      return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[m]);
-    }
-    
-    function formatDate(iso) {
-      return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-    }
-
     init();
+  })();
   </script>
 </body>
 </html>
