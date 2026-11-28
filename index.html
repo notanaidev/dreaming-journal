@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dream Journal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">local-first • private</p>
+        <h1>Dream Journal</h1>
+        <p class="sub">Catch it before it fades.</p>
+      </div>
+      <button id="exportBtn" class="ghost-btn" type="button">Export JSON</button>
+    </header>
+
+    <section class="card capture-card">
+      <h2>Log a dream</h2>
+
+      <form id="dreamForm">
+        <label>
+          Title
+          <input id="title" name="title" type="text" placeholder="Flying over the city..." maxlength="80" />
+        </label>
+
+        <label>
+          Dream
+          <textarea id="body" name="body" rows="5" placeholder="What happened?" required></textarea>
+        </label>
+
+        <div class="row">
+          <label>
+            Mood
+            <select id="mood" name="mood">
+              <option value="">Select mood</option>
+              <option>Peaceful</option>
+              <option>Happy</option>
+              <option>Neutral</option>
+              <option>Anxious</option>
+              <option>Scary</option>
+              <option>Weird</option>
+            </select>
+          </label>
+
+          <label class="checkbox-label">
+            <input id="lucid" name="lucid" type="checkbox" />
+            Lucid dream
+          </label>
+        </div>
+
+        <label>
+          Tags
+          <input id="tags" name="tags" type="text" placeholder="flying, ocean, recurring" />
+        </label>
+
+        <div class="actions">
+          <button class="primary-btn" type="submit">Save dream</button>
+          <button id="clearBtn" class="ghost-btn" type="button">Clear</button>
+        </div>
+      </form>
+
+      <!-- TODO for Claude: add voice note recorder here using MediaRecorder -->
+    </section>
+
+    <section class="card list-card">
+      <div class="list-head">
+        <h2>Your dreams</h2>
+        <input id="search" type="search" placeholder="Search dreams, tags..." />
+      </div>
+
+      <div id="emptyState" class="empty">No dreams logged yet. Write one down before it disappears.</div>
+      <div id="dreamList" class="dream-list"></div>
+    </section>
+
+    <!-- TODO for Claude: calendar view, insights, biometric lock, backup/sync -->
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
