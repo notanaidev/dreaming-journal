@@ -342,6 +342,18 @@
     .kbd-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; align-items: center; }
     kbd { background: #222; border: 1px solid #444; border-radius: 6px; padding: 4px 8px; font-family: ui-monospace, monospace; font-size: 12px; color: #ccc; }
 
+    /* AUREN CHAT */
+    .chat-msg { display: flex; flex-direction: column; max-width: 85%; }
+    .chat-msg.user { align-self: flex-end; align-items: flex-end; }
+    .chat-msg.bot { align-self: flex-start; align-items: flex-start; }
+    .msg-bubble { padding: 12px 18px; border-radius: 20px; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+    .chat-msg.bot .msg-bubble { background: var(--surface-hover); border: 1px solid var(--border); border-bottom-left-radius: 4px; color: var(--text-main); }
+    .chat-msg.user .msg-bubble { background: var(--primary); color: var(--primary-text); border-bottom-right-radius: 4px; }
+    .typing-dots span { animation: aurenBlink 1.4s infinite both; font-size: 18px; line-height: 1; }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes aurenBlink { 0% { opacity: 0.2; } 20% { opacity: 1; } 100% { opacity: 0.2; } }
+
     /* TOAST & LOCK */
     #toasts { position: fixed; bottom: calc(90px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 300; align-items: center; width: calc(100% - 40px); pointer-events: none; }
     .toast { background: rgba(28, 28, 30, 0.95); color: #fff; padding: 12px 20px; border-radius: 99px; font-size: 14.5px; font-weight: 500; display: flex; gap: 16px; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.6); pointer-events: all; max-width: 480px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(20px); }
@@ -370,6 +382,8 @@
       .modal-header { padding: 18px 20px; }
       .modal-body { padding: 22px 20px; gap: 20px; }
       .modal-footer { padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); }
+      #aurenMessages { padding: 20px 16px !important; }
+      #aurenModal .modal-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) !important; }
       .cal-grid { gap: 5px; }
       .cal-day { min-height: 48px; border-radius: 12px; }
       .cal-head { flex-wrap: wrap; }
@@ -462,7 +476,10 @@
     </div>
 
     <div class="sidebar-footer">
-      <button class="btn btn-ghost" data-act="random">Random dream</button>
+      <div style="display:flex; gap:8px; margin-bottom: 10px;">
+        <button class="btn btn-ghost" style="flex:1" data-act="random">Random</button>
+        <button class="btn btn-ghost" style="flex:1" data-act="open-auren">Auren ✨</button>
+      </div>
       <div style="display:flex; gap:8px;">
         <button class="btn btn-ghost" style="flex:1" data-act="settings">Settings</button>
         <button class="btn btn-ghost" style="flex:1" data-act="lock" id="lockBtn" hidden>Lock</button>
@@ -484,9 +501,16 @@
         <button data-act="view" data-view="insights">Insights</button>
       </nav>
 
-      <button class="circle-btn" data-act="new" aria-label="New Entry">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </button>
+      <div style="display:flex; gap:8px;">
+        <button class="circle-btn hide-mobile" data-act="open-auren" aria-label="Chat with Auren">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l2.4 5.6 5.6 2.4-5.6 2.4L12 18l-2.4-5.6-5.6-2.4 5.6-2.4L12 2z"/>
+          </svg>
+        </button>
+        <button class="circle-btn" data-act="new" aria-label="New Entry">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+      </div>
     </header>
 
     <div class="page-header">
@@ -501,6 +525,11 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
       <input type="search" id="searchInput" placeholder="Search your dreams..." aria-label="Search dreams" />
+      
+      <button class="bar-btn" data-act="open-auren" aria-label="Chat with Auren" style="color: #ffd60a;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 5.6 5.6 2.4-5.6 2.4L12 18l-2.4-5.6-5.6-2.4 5.6-2.4L12 2z"/></svg>
+      </button>
+
       <button class="bar-btn" data-act="dictate" aria-label="Dictate search or entry" id="globalDictateBtn" hidden>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
       </button>
@@ -596,6 +625,32 @@
         <span class="spacer hide-mobile">Ctrl/⌘ + Enter to save</span>
         <button class="btn btn-ghost" data-act="close-editor">Cancel</button>
         <button class="btn btn-primary" id="saveDreamBtn" data-act="save">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUREN CHATBOT MODAL -->
+  <div class="modal-overlay" id="aurenModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aurenTitle" style="height: 85vh; max-height: 800px; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <div class="modal-title" id="aurenTitle" style="display:flex; align-items:center; gap:8px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd60a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 5.6 5.6 2.4-5.6 2.4L12 18l-2.4-5.6-5.6-2.4 5.6-2.4L12 2z"/></svg>
+          Auren AI
+        </div>
+        <button class="circle-btn" style="width:36px; height:36px; min-height:36px; border:none;" data-act="close-modal" data-modal="aurenModal" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="aurenMessages" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px 32px;">
+        <!-- Messages inject here -->
+      </div>
+      <div class="modal-footer" style="padding: 16px 32px;">
+        <form id="aurenForm" style="display: flex; gap: 12px; width: 100%; align-items: center;">
+          <input type="text" id="aurenInput" class="form-input" placeholder="Ask Auren to interpret a dream..." style="flex: 1; border-radius: 99px; padding: 12px 20px;" autocomplete="off" />
+          <button type="submit" class="circle-btn" style="background: var(--primary); color: var(--primary-text); width: 44px; height: 44px; border:none; flex-shrink: 0;" aria-label="Send message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </form>
       </div>
     </div>
   </div>
@@ -1087,7 +1142,7 @@
       const el = $(id);
       el.classList.add("active"); el.setAttribute("aria-hidden", "false");
       modalStack.push({ id, opener: document.activeElement });
-      if (id !== "editorModal") {
+      if (id !== "editorModal" && id !== "aurenModal") {
         setTimeout(() => {
           const items = getFocusable(el);
           if (items.length) items[0].focus();
@@ -1255,7 +1310,6 @@
       b.innerHTML = on ? `${ICON_STOP} Stop dictating` : `${ICON_MIC} Dictate`;
       b.classList.toggle("rec", on);
       
-      // Also update the global dictate button
       const gb = $("globalDictateBtn");
       if (gb) {
         gb.style.color = on ? "var(--danger)" : "inherit";
@@ -1481,6 +1535,51 @@
       saveData(); render(); renderSettings(); toast("Tag updated.");
     }
 
+    /* ---------- Auren Chatbot Dummy Logic ---------- */
+    const aurenForm = $("aurenForm");
+    const aurenInput = $("aurenInput");
+    const aurenMessages = $("aurenMessages");
+
+    function appendAurenMsg(content, sender, id = "") {
+      const div = document.createElement("div");
+      div.className = "chat-msg " + sender;
+      if (id) div.id = id;
+      div.innerHTML = `<div class="msg-bubble">${content}</div>`;
+      aurenMessages.appendChild(div);
+      aurenMessages.scrollTop = aurenMessages.scrollHeight;
+    }
+
+    if (aurenForm) {
+      aurenForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const text = aurenInput.value.trim();
+        if (!text) return;
+        
+        appendAurenMsg(esc(text), "user");
+        aurenInput.value = "";
+        
+        const typingId = "typing-" + Date.now();
+        appendAurenMsg('<span class="typing-dots"><span>.</span><span>.</span><span>.</span></span>', "bot", typingId);
+        
+        setTimeout(() => {
+          const t = $(typingId);
+          if (t) t.remove();
+          
+          const responses = [
+            "That's a fascinating detail! Dreams often use these symbols to process waking emotions.",
+            "A recurring element like that usually points to something unresolved in your subconscious.",
+            "Interesting... how did that specific moment make you feel?",
+            "It sounds like you were navigating a transition in this dream. Have you had any major changes lately?",
+            "I can see why that stood out. Elements like that in dreams usually represent our desire for control or freedom.",
+            "Water and flying are very common symbols for navigating our emotional states.",
+            "That sounds incredibly vivid. Often, intense imagery like that means your brain is trying to consolidate a strong memory or feeling."
+          ];
+          const resp = responses[Math.floor(Math.random() * responses.length)];
+          appendAurenMsg(resp, "bot");
+        }, 1200 + Math.random() * 800);
+      });
+    }
+
     /* ---------- event delegation ---------- */
     function setView(v) { state.view = v; state.onlyId = null; closeNav(); render(); $("content").scrollIntoView({ block: "start" }); document.querySelector(".main").scrollTop = 0; }
 
@@ -1496,9 +1595,16 @@
 
     document.addEventListener("click", e => {
       const el = e.target.closest("[data-act]");
-      if (!el) { if (e.target.classList && e.target.classList.contains("modal-overlay") && e.target.id !== "editorModal") closeModal(e.target.id); return; }
+      if (!el) { if (e.target.classList && e.target.classList.contains("modal-overlay") && e.target.id !== "editorModal" && e.target.id !== "aurenModal") closeModal(e.target.id); return; }
       const a = el.dataset.act, id = el.dataset.id;
       switch (a) {
+        case "open-auren":
+          openModal("aurenModal");
+          if (aurenMessages.children.length === 0) {
+            appendAurenMsg("Hello! I am Auren, your AI dream guide. What's been on your mind while you sleep?", "bot");
+          }
+          setTimeout(() => $("aurenInput").focus(), 300);
+          break;
         case "new": closeNav(); openEditor(null); break;
         case "new-on-day": { const d = keyToDate(state.day); d.setHours(8, 0, 0, 0); openEditor(null, d.toISOString()); break; }
         case "edit": openEditor(id); break;
