@@ -266,10 +266,16 @@
     .swatches { display: flex; gap: 8px; }
     .swatches button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
     .swatches button.on { border-color: var(--text-main); }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .tag-mgr { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
     .tag-mgr .t { display: flex; align-items: center; gap: 8px; font-size: 13px; }
     .tag-mgr .t span { flex: 1; }
+    .inline-confirm {
+      margin-top: 10px; padding: 10px 12px; border-radius: var(--radius);
+      background: var(--surface-hover); border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px;
+    }
+    .inline-confirm.danger { background: var(--danger-bg); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
     .kbd-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
     kbd { background: var(--tag-bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 12px; }
 
@@ -446,8 +452,8 @@
           </div>
         </div>
         <div class="form-row">
-          <div class="form-group"><span class="lbl">Vividness</span><div class="stars" id="vividStars"></div></div>
-          <div class="form-group"><span class="lbl">Sleep quality</span><div class="stars" id="sleepStars"></div></div>
+          <div class="form-group"><span class="lbl" id="vividLbl">Vividness</span><div class="stars" id="vividStars" role="group" aria-labelledby="vividLbl"></div></div>
+          <div class="form-group"><span class="lbl" id="sleepLbl">Sleep quality</span><div class="stars" id="sleepStars" role="group" aria-labelledby="sleepLbl"></div></div>
         </div>
         <div class="form-group">
           <label for="dreamTags">Tags (comma separated)</label>
@@ -582,7 +588,10 @@
       if (!raw || typeof raw !== "object") return null;
       const body = String(raw.body ?? "").trim();
       if (!body) return null;
-      const dt = new Date(raw.date);
+      const rawDate = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date.trim())
+        ? raw.date.trim() + "T12:00:00"
+        : raw.date;
+      const dt = new Date(rawDate);
       const hours = raw.hours === null || raw.hours === "" || raw.hours === undefined ? null : Number(raw.hours);
       return {
         id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 80) : uid(),
@@ -603,16 +612,17 @@
 
     /* ---------- state ---------- */
     let dreams = [];
-    let settings = { theme: "auto", accent: "indigo", font: "serif", size: 16, pin: null, salt: null, lastExport: 0 };
-    const now = new Date();
+    let settings = { theme: "auto", accent: "indigo", font: "serif", size: 16, pin: null, salt: null, pinAlgo: null, lastExport: 0 };
+    const initNow = new Date();
     const state = {
       view: "journal", q: "", tags: new Set(), types: new Set(), mood: "", from: "", to: "", sort: "newest",
-      limit: 30, onlyId: null, day: null, cal: { y: now.getFullYear(), m: now.getMonth() }, backupDismissed: false
+      limit: 30, onlyId: null, day: null, cal: { y: initNow.getFullYear(), m: initNow.getMonth() }, backupDismissed: false
     };
     let form = { vivid: 0, sleep: 0 };
     let editorSnapshot = "";
-    let lastDeleted = null;
     let importMode = "merge";
+    let lastTagSig = null;
+    let settingsUI = { renamingTag: null, confirmRemovePin: false, confirmWipe: false, pendingReplace: null };
 
     function loadData() {
       try {
@@ -637,6 +647,25 @@
       settings.size = clampInt(settings.size, 14, 22) || 16;
     }
     const saveSettings = () => store.set(KEYS.settings, JSON.stringify(settings));
+
+    /* ---------- responsive sidebar inert ---------- */
+    const mobileMq = window.matchMedia ? window.matchMedia("(max-width: 820px)") : null;
+    function syncSidebarInert() {
+      const sb = $("sidebar");
+      if (!sb) return;
+      sb.inert = !!(mobileMq && mobileMq.matches && !document.body.classList.contains("nav-open"));
+    }
+    function openNav() {
+      document.body.classList.add("nav-open");
+      syncSidebarInert();
+      const closeBtn = $("sidebar").querySelector(".close-nav");
+      if (closeBtn) closeBtn.focus();
+    }
+    function closeNav() {
+      document.body.classList.remove("nav-open");
+      syncSidebarInert();
+    }
+    if (mobileMq && mobileMq.addEventListener) mobileMq.addEventListener("change", syncSidebarInert);
 
     /* ---------- appearance ---------- */
     const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -693,7 +722,9 @@
     }
     const hasFilters = () => !!(state.q.trim() || state.tags.size || state.types.size || state.mood || state.from || state.to);
     function refilter() { state.limit = 30; state.onlyId = null; render(); }
+    let searchTimer = null;
     function clearFilters() {
+      clearTimeout(searchTimer);
       state.q = ""; state.tags.clear(); state.types.clear(); state.mood = ""; state.from = ""; state.to = "";
       $("searchInput").value = ""; $("moodFilter").value = ""; $("fromDate").value = ""; $("toDate").value = "";
       refilter();
@@ -845,6 +876,7 @@
 
     function renderInsights(list) {
       if (!list.length) return emptyState("Nothing to analyze yet", dreams.length ? "No dreams match the current filters." : "Log a few dreams and patterns will show up here.", !dreams.length);
+      const now = new Date();
       const total = list.length, totalWords = list.reduce((s, d) => s + wordCount(d.body), 0);
       const pct = n => Math.round((n / total) * 100) + "%";
       const lucid = list.filter(d => d.lucid).length, night = list.filter(d => d.nightmare).length, rec = list.filter(d => d.recurring).length;
@@ -887,6 +919,7 @@
     }
 
     function render() {
+      if (!$("lock").hidden) return;
       const list = getFiltered();
       const titles = { journal: "All Dreams", calendar: "Calendar", insights: "Insights" };
       $("viewTitle").textContent = state.view === "journal" && hasFilters() ? "Filtered Dreams" : titles[state.view];
@@ -897,18 +930,32 @@
       $("lockBtn").hidden = !settings.pin;
 
       const tc = tagCounts();
-      $("tagFilterSection").hidden = !tc.length;
-      $("sidebarTags").innerHTML = tc.slice(0, 50).map(([t, n]) => `<button class="tag-btn ${state.tags.has(t) ? "active" : ""}" data-act="toggle-tag" data-tag="${esc(t)}">#${esc(t)}<small>${n}</small></button>`).join("");
+      const tagSig = tc.map(([t, n]) => `${t}:${n}:${state.tags.has(t) ? 1 : 0}`).join("|");
+      if (tagSig !== lastTagSig) {
+        lastTagSig = tagSig;
+        $("tagFilterSection").hidden = !tc.length;
+        $("sidebarTags").innerHTML = tc.slice(0, 50).map(([t, n]) => `<button class="tag-btn ${state.tags.has(t) ? "active" : ""}" data-act="toggle-tag" data-tag="${esc(t)}">#${esc(t)}<small>${n}</small></button>`).join("");
+      }
 
       $("content").innerHTML = state.view === "journal" ? renderJournal(list) : state.view === "calendar" ? renderCalendar(list) : renderInsights(list);
     }
 
-    /* ---------- modals ---------- */
+    /* ---------- modals & focus trap ---------- */
     const modalStack = [];
+    function getFocusable(root) {
+      return [...root.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter(el => !el.closest("[hidden]") && el.offsetParent !== null);
+    }
     function openModal(id) {
       const el = $(id);
       el.classList.add("active"); el.setAttribute("aria-hidden", "false");
       modalStack.push({ id, opener: document.activeElement });
+      if (id !== "editorModal") {
+        setTimeout(() => {
+          const items = getFocusable(el);
+          if (items.length) items[0].focus();
+        }, 30);
+      }
     }
     function closeModal(id) {
       const el = $(id);
@@ -920,9 +967,38 @@
     /* ----- editor ----- */
     const formSnapshot = () => JSON.stringify([$("dreamTitle").value, $("dreamDate").value, $("dreamBody").value, $("dreamNotes").value, $("dreamMood").value, $("dreamHours").value, $("dreamTags").value, $("dreamPeople").value, $("dreamPlaces").value, form.vivid, form.sleep, $("dreamLucid").checked, $("dreamNightmare").checked, $("dreamRecurring").checked, $("dreamFavorite").checked]);
 
+    function getDraftPayload() {
+      return {
+        title: $("dreamTitle").value,
+        date: $("dreamDate").value,
+        body: $("dreamBody").value,
+        notes: $("dreamNotes").value,
+        mood: $("dreamMood").value,
+        hours: $("dreamHours").value,
+        tags: $("dreamTags").value,
+        people: $("dreamPeople").value,
+        places: $("dreamPlaces").value,
+        vivid: form.vivid,
+        sleep: form.sleep,
+        lucid: $("dreamLucid").checked,
+        nightmare: $("dreamNightmare").checked,
+        recurring: $("dreamRecurring").checked,
+        favorite: $("dreamFavorite").checked
+      };
+    }
+
+    function hasDraftContent(p) {
+      if (!p || typeof p !== "object") return false;
+      return !!(
+        String(p.title || "").trim() || String(p.body || "").trim() || String(p.notes || "").trim() || p.mood ||
+        String(p.hours || "").trim() || String(p.tags || "").trim() || String(p.people || "").trim() || String(p.places || "").trim() ||
+        p.vivid || p.sleep || p.lucid || p.nightmare || p.recurring || p.favorite
+      );
+    }
+
     function renderStars(which) {
       const el = $(which === "vivid" ? "vividStars" : "sleepStars");
-      el.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="${form[which] >= n ? "on" : ""}" data-act="rate" data-which="${which}" data-n="${n}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`).join("");
+      el.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="${form[which] >= n ? "on" : ""}" aria-pressed="${form[which] >= n}" data-act="rate" data-which="${which}" data-n="${n}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`).join("");
     }
     function renderTagSuggest() {
       const used = new Set(cleanList($("dreamTags").value, true));
@@ -941,44 +1017,58 @@
       const src = d || { id: "", title: "", body: "", notes: "", date: presetDate || new Date().toISOString(), mood: "", tags: [], people: [], places: [], lucid: false, nightmare: false, recurring: false, favorite: false, vividness: 0, sleep: 0, hours: null };
       let draft = null;
       if (!d && !presetDate) { try { draft = JSON.parse(store.get(KEYS.draft) || "null"); } catch {} }
-      if (draft && !String(draft.body || "").trim()) draft = null;
+      if (!hasDraftContent(draft)) draft = null;
       $("dreamId").value = src.id;
       $("dreamTitle").value = draft ? draft.title || "" : src.title;
-      $("dreamDate").value = toLocalInput(src.date);
-      $("dreamBody").value = draft ? draft.body : src.body;
+      $("dreamDate").value = draft && draft.date ? draft.date : toLocalInput(src.date);
+      $("dreamBody").value = draft ? draft.body || "" : src.body;
       $("dreamNotes").value = draft ? draft.notes || "" : src.notes;
       $("dreamMood").value = draft ? draft.mood || "" : src.mood;
-      $("dreamHours").value = src.hours === null ? "" : src.hours;
+      $("dreamHours").value = draft ? (draft.hours ?? "") : (src.hours === null ? "" : src.hours);
       $("dreamTags").value = draft ? draft.tags || "" : src.tags.join(", ");
       $("dreamPeople").value = draft ? draft.people || "" : src.people.join(", ");
       $("dreamPlaces").value = draft ? draft.places || "" : src.places.join(", ");
-      $("dreamLucid").checked = src.lucid; $("dreamNightmare").checked = src.nightmare;
-      $("dreamRecurring").checked = src.recurring; $("dreamFavorite").checked = src.favorite;
-      form = { vivid: src.vividness, sleep: src.sleep };
+      $("dreamLucid").checked = draft ? !!draft.lucid : src.lucid;
+      $("dreamNightmare").checked = draft ? !!draft.nightmare : src.nightmare;
+      $("dreamRecurring").checked = draft ? !!draft.recurring : src.recurring;
+      $("dreamFavorite").checked = draft ? !!draft.favorite : src.favorite;
+      form = {
+        vivid: draft ? clampInt(draft.vivid, 0, 5) : src.vividness,
+        sleep: draft ? clampInt(draft.sleep, 0, 5) : src.sleep
+      };
       renderStars("vivid"); renderStars("sleep"); renderTagSuggest(); updateWordCount();
       if (draft) $("draftNote").hidden = false;
-      editorSnapshot = d ? formSnapshot() : "";
+      editorSnapshot = formSnapshot();
       openModal("editorModal");
       setTimeout(() => $("dreamBody").focus(), 50);
     }
 
     function editorDirty() {
-      if (!$("dreamId").value) return false; // new entries are protected by the autosaved draft
       return formSnapshot() !== editorSnapshot;
-    }
-    function closeEditor(force) {
-      if (!force && editorDirty() && !confirm("Discard your changes to this entry?")) return;
-      stopDictation(); closeModal("editorModal");
     }
 
     let draftTimer = null;
+    function flushDraft() {
+      clearTimeout(draftTimer);
+      draftTimer = null;
+      if ($("dreamId").value) return;
+      const payload = getDraftPayload();
+      if (!hasDraftContent(payload)) { store.del(KEYS.draft); return; }
+      store.set(KEYS.draft, JSON.stringify(payload));
+    }
     function queueDraft() {
       if ($("dreamId").value) return;
       clearTimeout(draftTimer);
-      draftTimer = setTimeout(() => {
-        if (!$("dreamBody").value.trim() && !$("dreamNotes").value.trim()) { store.del(KEYS.draft); return; }
-        store.set(KEYS.draft, JSON.stringify({ title: $("dreamTitle").value, body: $("dreamBody").value, notes: $("dreamNotes").value, mood: $("dreamMood").value, tags: $("dreamTags").value, people: $("dreamPeople").value, places: $("dreamPlaces").value }));
-      }, 400);
+      draftTimer = setTimeout(flushDraft, 400);
+    }
+
+    function closeEditor(force) {
+      if (!$("dreamId").value) {
+        flushDraft();
+      } else if (!force && editorDirty() && !confirm("Discard your changes to this entry?")) {
+        return;
+      }
+      stopDictation(); closeModal("editorModal");
     }
 
     function saveEditor() {
@@ -996,7 +1086,7 @@
       });
       if (id) { const i = dreams.findIndex(d => d.id === id); if (i >= 0) dreams[i] = data; else dreams.push(data); }
       else dreams.push(data);
-      clearTimeout(draftTimer); store.del(KEYS.draft);
+      clearTimeout(draftTimer); draftTimer = null; store.del(KEYS.draft);
       if (saveData()) toast(id ? "Changes saved." : "Dream saved.");
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       closeEditor(true);
@@ -1014,10 +1104,24 @@
       rec = new SR(); rec.lang = navigator.language || "en-US"; rec.continuous = true; rec.interimResults = false;
       rec.onresult = e => {
         const ta = $("dreamBody");
+        let chunk = "";
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? " " : "") + e.results[i][0].transcript.trim();
+          if (e.results[i].isFinal) {
+            const piece = e.results[i][0].transcript.trim();
+            if (piece) chunk += (chunk ? " " : "") + piece;
+          }
         }
-        updateWordCount(); queueDraft();
+        if (chunk) {
+          const start = ta.selectionStart ?? ta.value.length;
+          const end = ta.selectionEnd ?? ta.value.length;
+          const before = ta.value.slice(0, start);
+          const after = ta.value.slice(end);
+          const leadSpace = before && !/\s$/.test(before) ? " " : "";
+          const trailSpace = after && !/^\s/.test(after) ? " " : "";
+          ta.setRangeText(leadSpace + chunk + trailSpace, start, end, "end");
+          updateWordCount();
+          queueDraft();
+        }
       };
       rec.onerror = ev => { if (ev.error !== "no-speech" && ev.error !== "aborted") toast("Dictation error: " + ev.error, { error: true }); stopDictation(); };
       rec.onend = () => { rec = null; setDictateUI(false); };
@@ -1029,13 +1133,14 @@
       const i = dreams.findIndex(d => d.id === id);
       if (i < 0) return;
       const [d] = dreams.splice(i, 1);
-      lastDeleted = { d, i };
+      let restored = false;
       for (const t of [...state.tags]) if (!dreams.some(x => x.tags.includes(t))) state.tags.delete(t);
       saveData(); render();
       toast("Dream deleted.", { label: "Undo", timeout: 6000, action: () => {
-        if (!lastDeleted) return;
-        dreams.splice(Math.min(lastDeleted.i, dreams.length), 0, lastDeleted.d);
-        lastDeleted = null; saveData(); render();
+        if (restored) return;
+        restored = true;
+        dreams.splice(Math.min(i, dreams.length), 0, d);
+        saveData(); render();
       } });
     }
 
@@ -1053,7 +1158,7 @@
 
     function exportJSON() {
       download(`somnia_backup_${stamp()}.json`, JSON.stringify({ app: "somnia", version: 3, exported: new Date().toISOString(), dreams: sortedAll() }, null, 2), "application/json");
-      markExported(); toast("Backup downloaded."); if (state.view) render();
+      markExported(); toast("Backup downloaded."); render();
     }
     function exportMarkdown() {
       const md = sortedAll().map(d => {
@@ -1087,24 +1192,38 @@
       const clean = data.map(normalize).filter(Boolean);
       const skipped = data.length - clean.length;
       if (importMode === "replace") {
-        if (!confirm(`Replace all ${dreams.length} current entries with ${clean.length} imported ones? This can't be undone.`)) return;
-        const ids = new Set(); dreams = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
-        toast(`Replaced with ${dreams.length} dreams.`);
-      } else {
-        const ids = new Set(dreams.map(d => d.id));
-        const fresh = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
-        dreams = dreams.concat(fresh);
-        toast(`Imported ${fresh.length} new dream${fresh.length === 1 ? "" : "s"}${skipped ? `, skipped ${skipped} invalid` : ""}.`);
+        settingsUI.pendingReplace = clean;
+        renderSettings();
+        return;
       }
+      const ids = new Set(dreams.map(d => d.id));
+      const fresh = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
+      dreams = dreams.concat(fresh);
+      toast(`Imported ${fresh.length} new dream${fresh.length === 1 ? "" : "s"}${skipped ? `, skipped ${skipped} invalid` : ""}.`);
       saveData(); render(); if ($("settingsModal").classList.contains("active")) renderSettings();
     }
 
     /* ---------- app lock ---------- */
-    async function sha(str) {
+    async function legacySha(str) {
       const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
       return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
     }
+    async function derivePinHash(pin, salt) {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" },
+        keyMaterial,
+        256
+      );
+      return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
     function showLock() {
+      stopDictation();
+      closeNav();
+      $("content").innerHTML = "";
+      $("sidebarTags").innerHTML = "";
+      lastTagSig = null;
       $("lock").hidden = false; document.body.classList.add("locked");
       $("lockInput").value = ""; $("lockErr").textContent = "";
       modalStack.slice().forEach(m => closeModal(m.id));
@@ -1113,8 +1232,18 @@
     $("lockForm").addEventListener("submit", async e => {
       e.preventDefault();
       try {
-        if (await sha(settings.salt + $("lockInput").value) === settings.pin) {
+        const entered = $("lockInput").value;
+        const isLegacy = settings.pinAlgo !== "pbkdf2";
+        const hash = isLegacy ? await legacySha(settings.salt + entered) : await derivePinHash(entered, settings.salt);
+        if (hash === settings.pin) {
+          if (isLegacy) {
+            settings.pin = await derivePinHash(entered, settings.salt);
+            settings.pinAlgo = "pbkdf2";
+            saveSettings();
+          }
           $("lock").hidden = true; document.body.classList.remove("locked");
+          syncSidebarInert();
+          render();
         } else { $("lockErr").textContent = "Incorrect PIN."; $("lockInput").select(); }
       } catch { $("lockErr").textContent = "Couldn't verify PIN in this browser."; }
     });
@@ -1122,7 +1251,9 @@
       const v = $("pinNew").value;
       if (v.length < 4) { toast("Use at least 4 characters.", { error: true }); return; }
       if (!(window.crypto && crypto.subtle)) { toast("App lock needs a secure (https) context.", { error: true }); return; }
-      settings.salt = uid(); settings.pin = await sha(settings.salt + v);
+      settings.salt = uid();
+      settings.pin = await derivePinHash(v, settings.salt);
+      settings.pinAlgo = "pbkdf2";
       saveSettings(); toast("App lock enabled."); renderSettings(); render();
     }
 
@@ -1132,18 +1263,21 @@
       $("settingsBody").innerHTML = `
       <section class="set-sec"><h4>Appearance</h4>
         <div class="row"><span>Theme</span><div class="seg">${["auto", "light", "dark"].map(t => `<button class="${s.theme === t ? "on" : ""}" data-act="set-theme" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
-        <div class="row"><span>Accent</span><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="${s.accent === k ? "on" : ""}" style="background:${ACCENTS[k][0]}" data-act="set-accent" data-v="${k}" aria-label="${k}"></button>`).join("")}</div></div>
+        <div class="row"><span>Accent</span><div class="swatches">${Object.keys(ACCENTS).map(k => `<button class="${s.accent === k ? "on" : ""}" aria-pressed="${s.accent === k}" style="background:${ACCENTS[k][0]}" data-act="set-accent" data-v="${k}" aria-label="${k}"></button>`).join("")}</div></div>
         <div class="row"><span>Dream text font</span><div class="seg">${["serif", "sans"].map(t => `<button class="${s.font === t ? "on" : ""}" data-act="set-font" data-v="${t}">${t === "serif" ? "Serif" : "Sans"}</button>`).join("")}</div></div>
         <div class="row"><span>Dream text size</span><input type="range" id="setSize" min="14" max="22" value="${s.size}" aria-label="Text size" /></div>
       </section>
       <section class="set-sec"><h4>Privacy</h4>
         ${s.pin
-          ? `<div class="row"><span>App lock is on</span><span class="btn-row"><button class="btn btn-ghost" data-act="lock">Lock now</button><button class="btn btn-danger" data-act="remove-pin">Remove</button></span></div>`
+          ? `<div class="row"><span>App lock is on</span><span class="btn-row"><button class="btn btn-ghost" data-act="lock">Lock now</button><button class="btn btn-danger" data-act="ask-remove-pin">Remove</button></span></div>
+             ${settingsUI.confirmRemovePin ? `<div class="inline-confirm"><span>Remove the app lock?</span><span class="btn-row"><button class="btn btn-danger" data-act="remove-pin">Confirm remove</button><button class="btn btn-ghost" data-act="cancel-remove-pin">Cancel</button></span></div>` : ""}`
           : `<div class="row"><input type="password" id="pinNew" class="form-input" style="flex:1" placeholder="Choose a PIN (4+ characters)" autocomplete="new-password" /><button class="btn btn-ghost" data-act="set-pin">Enable lock</button></div>`}
         <p class="hint" style="font-size:12px;color:var(--text-muted)">This hides the journal on screen. It does <b>not</b> encrypt your data, and a forgotten PIN can only be reset by clearing site data (which erases your dreams) — keep a backup.</p>
       </section>
       <section class="set-sec"><h4>Manage tags</h4>
-        ${tags.length ? `<div class="tag-mgr">${tags.map(([t, n]) => `<div class="t"><span>#${esc(t)} <small style="color:var(--text-muted)">${n}</small></span><button class="small-btn" data-act="rename-tag" data-tag="${esc(t)}">Rename / merge</button><button class="small-btn" style="color:var(--danger)" data-act="delete-tag" data-tag="${esc(t)}">Delete</button></div>`).join("")}</div>` : '<p style="font-size:13px;color:var(--text-muted)">No tags yet.</p>'}
+        ${tags.length ? `<div class="tag-mgr">${tags.map(([t, n]) => settingsUI.renamingTag === t
+          ? `<form class="t" data-act="submit-rename-tag" data-tag="${esc(t)}"><input type="text" id="renameTagInput" class="form-input" style="padding:4px 8px;font-size:13px" value="${esc(t)}" maxlength="40" aria-label="New tag name" /><button type="submit" class="small-btn">Save</button><button type="button" class="small-btn" data-act="cancel-rename-tag">Cancel</button></form>`
+          : `<div class="t"><span>#${esc(t)} <small style="color:var(--text-muted)">${n}</small></span><button class="small-btn" data-act="rename-tag" data-tag="${esc(t)}">Rename / merge</button><button class="small-btn" style="color:var(--danger)" data-act="delete-tag" data-tag="${esc(t)}">Delete</button></div>`).join("")}</div>` : '<p style="font-size:13px;color:var(--text-muted)">No tags yet.</p>'}
       </section>
       <section class="set-sec"><h4>Export &amp; import</h4>
         <div class="btn-row">
@@ -1156,42 +1290,63 @@
           <button class="btn btn-ghost" data-act="import" data-mode="merge">Import &amp; merge</button>
           <button class="btn btn-ghost" data-act="import" data-mode="replace">Import &amp; replace</button>
         </div>
+        ${settingsUI.pendingReplace ? `<div class="inline-confirm danger"><span>Replace all ${dreams.length} current entries with ${settingsUI.pendingReplace.length} imported ones?</span><span class="btn-row"><button class="btn btn-danger" data-act="confirm-replace">Confirm replace</button><button class="btn btn-ghost" data-act="cancel-replace">Cancel</button></span></div>` : ""}
         <p style="font-size:12px;color:var(--text-muted);margin-top:10px">${s.lastExport ? "Last backup: " + new Date(s.lastExport).toLocaleString() : "No backup made yet."} · Print exports the entries currently shown in the Journal view.</p>
       </section>
       <section class="set-sec"><h4>Danger zone</h4>
-        <button class="btn btn-danger" data-act="wipe">Delete all dreams</button>
+        <button class="btn btn-danger" data-act="ask-wipe">Delete all dreams</button>
+        ${settingsUI.confirmWipe ? `<div class="inline-confirm danger"><span>Type <b>DELETE</b> to erase all ${dreams.length} dreams:</span><span class="btn-row"><input type="text" id="wipeConfirmInput" class="form-input" style="width:120px;padding:6px 10px" placeholder="DELETE" aria-label="Type DELETE to confirm" /><button class="btn btn-danger" data-act="confirm-wipe">Confirm</button><button class="btn btn-ghost" data-act="cancel-wipe">Cancel</button></span></div>` : ""}
       </section>`;
     }
 
+    function applyRenameTag(oldTag, rawNew) {
+      const nu = String(rawNew || "").trim().toLowerCase().replace(/^#/, "").slice(0, 40);
+      settingsUI.renamingTag = null;
+      if (!nu || nu === oldTag) { renderSettings(); return; }
+      dreams.forEach(d => { if (d.tags.includes(oldTag)) d.tags = [...new Set(d.tags.map(t => t === oldTag ? nu : t))]; });
+      if (state.tags.delete(oldTag)) state.tags.add(nu);
+      saveData(); render(); renderSettings(); toast("Tag updated.");
+    }
+
     /* ---------- event delegation ---------- */
-    function setView(v) { state.view = v; state.onlyId = null; document.body.classList.remove("nav-open"); render(); $("content").scrollIntoView({ block: "start" }); document.querySelector(".main").scrollTop = 0; }
+    function setView(v) { state.view = v; state.onlyId = null; closeNav(); render(); $("content").scrollIntoView({ block: "start" }); document.querySelector(".main").scrollTop = 0; }
+
+    document.addEventListener("submit", e => {
+      const formEl = e.target.closest("[data-act]");
+      if (!formEl) return;
+      if (formEl.dataset.act === "submit-rename-tag") {
+        e.preventDefault();
+        const inp = $("renameTagInput");
+        applyRenameTag(formEl.dataset.tag, inp ? inp.value : "");
+      }
+    });
 
     document.addEventListener("click", e => {
       const el = e.target.closest("[data-act]");
       if (!el) { if (e.target.classList && e.target.classList.contains("modal-overlay") && e.target.id !== "editorModal") closeModal(e.target.id); return; }
       const a = el.dataset.act, id = el.dataset.id;
       switch (a) {
-        case "new": document.body.classList.remove("nav-open"); openEditor(null); break;
+        case "new": closeNav(); openEditor(null); break;
         case "new-on-day": { const d = keyToDate(state.day); d.setHours(8, 0, 0, 0); openEditor(null, d.toISOString()); break; }
         case "edit": openEditor(id); break;
-        case "delete": if (confirm("Delete this dream? You can undo right after.")) deleteDream(id); break;
+        case "delete": deleteDream(id); break;
         case "fav": { const d = dreams.find(x => x.id === id); if (d) { d.favorite = !d.favorite; saveData(); render(); } break; }
         case "expand": { const card = el.closest(".dream-card"), body = card.querySelector(".dream-card-body"); const c = body.classList.toggle("clamp"); el.textContent = c ? "Read more" : "Show less"; break; }
-        case "toggle-tag": { const t = el.dataset.tag; state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t); if (state.view === "insights" || state.view === "calendar") {} refilter(); break; }
+        case "toggle-tag": { const t = el.dataset.tag; state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t); refilter(); break; }
         case "toggle-type": { const t = el.dataset.type; state.types.has(t) ? state.types.delete(t) : state.types.add(t); refilter(); break; }
         case "clear-filters": clearFilters(); break;
         case "view": setView(el.dataset.view); break;
-        case "open-nav": document.body.classList.add("nav-open"); break;
-        case "close-nav": document.body.classList.remove("nav-open"); break;
+        case "open-nav": openNav(); break;
+        case "close-nav": closeNav(); break;
         case "more": state.limit += 30; render(); break;
         case "show-all": state.onlyId = null; render(); break;
         case "dismiss-backup": state.backupDismissed = true; render(); break;
         case "random": {
           if (!dreams.length) { toast("Nothing to pick from yet."); break; }
           state.view = "journal"; state.onlyId = dreams[Math.floor(Math.random() * dreams.length)].id;
-          document.body.classList.remove("nav-open"); render(); break;
+          closeNav(); render(); break;
         }
-        case "search-word": state.q = el.dataset.word; $("searchInput").value = state.q; state.view = "journal"; refilter(); break;
+        case "search-word": clearTimeout(searchTimer); state.q = el.dataset.word; $("searchInput").value = state.q; state.view = "journal"; refilter(); break;
         case "cal-prev": { state.cal.m--; if (state.cal.m < 0) { state.cal.m = 11; state.cal.y--; } render(); break; }
         case "cal-next": { state.cal.m++; if (state.cal.m > 11) { state.cal.m = 0; state.cal.y++; } render(); break; }
         case "cal-today": { const t = new Date(); state.cal = { y: t.getFullYear(), m: t.getMonth() }; state.day = todayKey(); render(); break; }
@@ -1202,42 +1357,79 @@
         case "close-editor": closeEditor(false); break;
         case "close-modal": closeModal(el.dataset.modal); break;
         case "shuffle-prompt": shufflePrompt(); break;
-        case "discard-draft": store.del(KEYS.draft); ["dreamTitle", "dreamBody", "dreamNotes", "dreamTags", "dreamPeople", "dreamPlaces"].forEach(i => $(i).value = ""); $("dreamMood").value = ""; $("draftNote").hidden = true; updateWordCount(); renderTagSuggest(); break;
-        case "rate": { const w = el.dataset.which, n = Number(el.dataset.n); form[w] = form[w] === n ? 0 : n; renderStars(w); break; }
+        case "discard-draft":
+          clearTimeout(draftTimer); draftTimer = null; store.del(KEYS.draft);
+          ["dreamTitle", "dreamBody", "dreamNotes", "dreamHours", "dreamTags", "dreamPeople", "dreamPlaces"].forEach(i => $(i).value = "");
+          $("dreamMood").value = ""; $("dreamDate").value = toLocalInput(new Date().toISOString());
+          ["dreamLucid", "dreamNightmare", "dreamRecurring", "dreamFavorite"].forEach(i => $(i).checked = false);
+          form = { vivid: 0, sleep: 0 }; renderStars("vivid"); renderStars("sleep");
+          $("draftNote").hidden = true; updateWordCount(); renderTagSuggest();
+          editorSnapshot = formSnapshot();
+          break;
+        case "rate": { const w = el.dataset.which, n = Number(el.dataset.n); form[w] = form[w] === n ? 0 : n; renderStars(w); queueDraft(); break; }
         case "add-tag": { const inp = $("dreamTags"); inp.value = (inp.value.trim().replace(/,\s*$/, "") + (inp.value.trim() ? ", " : "") + el.dataset.tag); renderTagSuggest(); queueDraft(); break; }
         case "dictate": toggleDictation(); break;
         // settings & misc
-        case "settings": document.body.classList.remove("nav-open"); renderSettings(); openModal("settingsModal"); break;
+        case "settings":
+          closeNav();
+          settingsUI = { renamingTag: null, confirmRemovePin: false, confirmWipe: false, pendingReplace: null };
+          renderSettings(); openModal("settingsModal");
+          break;
         case "help": openModal("helpModal"); break;
         case "lock": showLock(); break;
         case "set-theme": settings.theme = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
         case "set-accent": settings.accent = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
         case "set-font": settings.font = el.dataset.v; saveSettings(); applyAppearance(); renderSettings(); break;
         case "set-pin": setPin(); break;
-        case "remove-pin": if (confirm("Remove the app lock?")) { settings.pin = null; settings.salt = null; saveSettings(); renderSettings(); render(); } break;
-        case "rename-tag": {
-          const old = el.dataset.tag, nu = (prompt(`Rename #${old} to (existing tag names will merge):`, old) || "").trim().toLowerCase().replace(/^#/, "").slice(0, 40);
-          if (!nu || nu === old) break;
-          dreams.forEach(d => { if (d.tags.includes(old)) d.tags = [...new Set(d.tags.map(t => t === old ? nu : t))]; });
-          if (state.tags.delete(old)) state.tags.add(nu);
-          saveData(); render(); renderSettings(); toast("Tag updated."); break;
-        }
+        case "ask-remove-pin": settingsUI.confirmRemovePin = true; renderSettings(); break;
+        case "cancel-remove-pin": settingsUI.confirmRemovePin = false; renderSettings(); break;
+        case "remove-pin":
+          settings.pin = null; settings.salt = null; delete settings.pinAlgo;
+          settingsUI.confirmRemovePin = false;
+          saveSettings(); renderSettings(); render(); toast("App lock removed.");
+          break;
+        case "rename-tag":
+          settingsUI.renamingTag = el.dataset.tag;
+          renderSettings();
+          setTimeout(() => { const inp = $("renameTagInput"); if (inp) { inp.focus(); inp.select(); } }, 20);
+          break;
+        case "cancel-rename-tag": settingsUI.renamingTag = null; renderSettings(); break;
         case "delete-tag": {
           const t = el.dataset.tag;
-          if (!confirm(`Remove #${t} from all dreams? The dreams themselves stay.`)) break;
           dreams.forEach(d => { d.tags = d.tags.filter(x => x !== t); }); state.tags.delete(t);
-          saveData(); render(); renderSettings(); toast("Tag removed."); break;
+          if (settingsUI.renamingTag === t) settingsUI.renamingTag = null;
+          saveData(); render(); renderSettings(); toast(`Removed #${t}.`); break;
         }
         case "export-json": exportJSON(); if ($("settingsModal").classList.contains("active")) renderSettings(); break;
         case "export-md": exportMarkdown(); renderSettings(); break;
         case "export-csv": exportCSV(); renderSettings(); break;
         case "print": closeModal("settingsModal"); state.view = "journal"; render(); setTimeout(() => window.print(), 150); break;
         case "import": importMode = el.dataset.mode; $("importFile").click(); break;
-        case "wipe":
-          if (dreams.length && confirm(`Permanently delete all ${dreams.length} dreams? Export a backup first if unsure.`) && prompt('Type DELETE to confirm.') === "DELETE") {
-            dreams = []; store.del(KEYS.draft); saveData(); clearFilters(); renderSettings(); toast("All dreams deleted.");
+        case "confirm-replace": {
+          const clean = settingsUI.pendingReplace;
+          settingsUI.pendingReplace = null;
+          if (clean) {
+            const ids = new Set();
+            dreams = clean.filter(d => !ids.has(d.id) && ids.add(d.id));
+            saveData(); render(); toast(`Replaced with ${dreams.length} dreams.`);
           }
+          renderSettings();
           break;
+        }
+        case "cancel-replace": settingsUI.pendingReplace = null; renderSettings(); break;
+        case "ask-wipe":
+          if (!dreams.length) { toast("No dreams to delete."); break; }
+          settingsUI.confirmWipe = true; renderSettings();
+          setTimeout(() => { const inp = $("wipeConfirmInput"); if (inp) inp.focus(); }, 20);
+          break;
+        case "cancel-wipe": settingsUI.confirmWipe = false; renderSettings(); break;
+        case "confirm-wipe": {
+          const inp = $("wipeConfirmInput");
+          if (!inp || inp.value.trim() !== "DELETE") { toast("Type DELETE to confirm.", { error: true }); if (inp) inp.focus(); break; }
+          dreams = []; store.del(KEYS.draft); settingsUI.confirmWipe = false;
+          saveData(); clearFilters(); renderSettings(); toast("All dreams deleted.");
+          break;
+        }
       }
     });
 
@@ -1250,22 +1442,50 @@
     });
 
     // sidebar filters
-    $("searchInput").addEventListener("input", e => { state.q = e.target.value; refilter(); });
+    $("searchInput").addEventListener("input", e => {
+      const val = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.q = val; refilter(); }, 140);
+    });
     $("moodFilter").addEventListener("change", e => { state.mood = e.target.value; refilter(); });
     $("fromDate").addEventListener("change", e => { state.from = e.target.value; refilter(); });
     $("toDate").addEventListener("change", e => { state.to = e.target.value; refilter(); });
     $("sortSelect").addEventListener("change", e => { state.sort = e.target.value; refilter(); });
 
     // editor inputs
-    ["dreamTitle", "dreamBody", "dreamNotes", "dreamTags", "dreamPeople", "dreamPlaces", "dreamMood"].forEach(i => $(i).addEventListener("input", () => { queueDraft(); if (i === "dreamBody") updateWordCount(); if (i === "dreamTags") renderTagSuggest(); }));
-    $("dreamMood").addEventListener("change", queueDraft);
+    ["dreamTitle", "dreamDate", "dreamBody", "dreamNotes", "dreamHours", "dreamTags", "dreamPeople", "dreamPlaces", "dreamMood"].forEach(i => {
+      $(i).addEventListener("input", () => {
+        queueDraft();
+        if (i === "dreamBody") updateWordCount();
+        if (i === "dreamTags") renderTagSuggest();
+      });
+    });
+    ["dreamMood", "dreamLucid", "dreamNightmare", "dreamRecurring", "dreamFavorite"].forEach(i => {
+      $(i).addEventListener("change", queueDraft);
+    });
 
-    // keyboard
+    // keyboard & focus trap
     document.addEventListener("keydown", e => {
+      if (e.key === "Tab") {
+        const container = !$("lock").hidden ? $("lock") : (modalStack.length ? $(modalStack[modalStack.length - 1].id) : null);
+        if (container) {
+          const items = getFocusable(container);
+          if (items.length) {
+            const first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+              e.preventDefault(); last.focus();
+            } else if (!e.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+              e.preventDefault(); first.focus();
+            }
+          }
+          return;
+        }
+      }
+
       if (!$("lock").hidden) return;
       if (e.key === "Escape") {
         if (modalStack.length) { const top = modalStack[modalStack.length - 1].id; top === "editorModal" ? closeEditor(false) : closeModal(top); }
-        else document.body.classList.remove("nav-open");
+        else closeNav();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && $("editorModal").classList.contains("active")) { e.preventDefault(); saveEditor(); return; }
@@ -1273,7 +1493,7 @@
       if (typing || modalStack.length || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "n") { e.preventDefault(); openEditor(null); }
-      else if (k === "/") { e.preventDefault(); document.body.classList.add("nav-open"); $("searchInput").focus(); }
+      else if (k === "/") { e.preventDefault(); openNav(); $("searchInput").focus(); }
       else if (k === "1") setView("journal");
       else if (k === "2") setView("calendar");
       else if (k === "3") setView("insights");
@@ -1282,17 +1502,20 @@
     });
 
     window.addEventListener("beforeunload", e => {
-      if ($("editorModal").classList.contains("active") && $("dreamId").value && editorDirty()) { e.preventDefault(); e.returnValue = ""; }
+      if ($("editorModal").classList.contains("active")) {
+        if (!$("dreamId").value) flushDraft();
+        else if (editorDirty()) { e.preventDefault(); e.returnValue = ""; }
+      }
     });
 
     /* ---------- init ---------- */
     function init() {
-      loadSettings(); applyAppearance(); loadData();
+      loadSettings(); applyAppearance(); loadData(); syncSidebarInert();
       $("moodFilter").innerHTML = '<option value="">All moods</option>' + MOODS.map(m => `<option>${m}</option>`).join("");
       $("dreamMood").innerHTML = '<option value="">Select mood…</option>' + MOODS.map(m => `<option>${m}</option>`).join("");
       if (SR) $("dictateBtn").hidden = false;
-      render();
       if (settings.pin) showLock();
+      else render();
     }
     init();
   })();
