@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Oneiro — Dream Journal</title>
+  <title>Somnia — Dream Journal</title>
   <style>
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -318,7 +318,7 @@
 
   <div id="lock" hidden>
     <form id="lockForm" autocomplete="off">
-      <h2>Oneiro is locked</h2>
+      <h2>Somnia is locked</h2>
       <input type="password" id="lockInput" class="form-input" placeholder="Enter PIN" aria-label="PIN" />
       <div class="err" id="lockErr" role="alert"></div>
       <button class="btn btn-primary btn-block" type="submit">Unlock</button>
@@ -330,7 +330,7 @@
   <aside class="sidebar" id="sidebar" aria-label="Navigation and filters">
     <div class="brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-      Oneiro
+      Somnia
       <button class="icon-btn close-nav only-mobile" data-act="close-nav" aria-label="Close menu">✕</button>
     </div>
 
@@ -524,6 +524,7 @@
     "use strict";
 
     /* ---------- constants & helpers ---------- */
+    // Storage keys keep the legacy "oneiro_" prefix so existing entries carry over after the rename.
     const KEYS = { data: "oneiro_dreams_v2", settings: "oneiro_settings_v3", draft: "oneiro_draft_v3", legacyTheme: "oneiro_theme" };
     const MOODS = ["Peaceful", "Happy", "Exciting", "Neutral", "Sad", "Anxious", "Scary", "Weird"];
     const PROMPTS = [
@@ -1051,7 +1052,7 @@
     function sortedAll() { return [...dreams].sort((a, b) => new Date(b.date) - new Date(a.date)); }
 
     function exportJSON() {
-      download(`oneiro_backup_${stamp()}.json`, JSON.stringify({ app: "oneiro", version: 3, exported: new Date().toISOString(), dreams: sortedAll() }, null, 2), "application/json");
+      download(`somnia_backup_${stamp()}.json`, JSON.stringify({ app: "somnia", version: 3, exported: new Date().toISOString(), dreams: sortedAll() }, null, 2), "application/json");
       markExported(); toast("Backup downloaded."); if (state.view) render();
     }
     function exportMarkdown() {
@@ -1068,14 +1069,14 @@
         if (d.places.length) s += `\n**Places:** ${d.places.join(", ")}\n`;
         return s;
       }).join("\n---\n\n");
-      download(`oneiro_journal_${stamp()}.md`, `# Dream Journal\n\n${md}`, "text/markdown");
+      download(`somnia_journal_${stamp()}.md`, `# Dream Journal\n\n${md}`, "text/markdown");
       markExported(); toast("Markdown downloaded.");
     }
     function exportCSV() {
       const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
       const head = ["date", "title", "body", "reflection", "mood", "tags", "people", "places", "lucid", "nightmare", "recurring", "favorite", "vividness", "sleep_quality", "hours_slept"];
       const rows = sortedAll().map(d => [d.date, d.title, d.body, d.notes, d.mood, d.tags.join("; "), d.people.join("; "), d.places.join("; "), d.lucid, d.nightmare, d.recurring, d.favorite, d.vividness || "", d.sleep || "", d.hours ?? ""].map(cell).join(","));
-      download(`oneiro_${stamp()}.csv`, "\ufeff" + [head.join(","), ...rows].join("\r\n"), "text/csv");
+      download(`somnia_${stamp()}.csv`, "\ufeff" + [head.join(","), ...rows].join("\r\n"), "text/csv");
       markExported(); toast("CSV downloaded.");
     }
     function handleImport(text) {
